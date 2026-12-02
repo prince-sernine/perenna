@@ -1,0 +1,33 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments & caches
+.venv/
+.venv-*/
+venv/
+.cache/
+.perenna-cache/
+
+# Generated audio outputs (keep only the 3 small GitHub Pages demo clips)
+*.mp3
+!docs/demo/audio/*.mp3
+*.wav
+*.m4b
+*.m3u
+*.mp3.tmp
+
+# Local shims & editor state
+bin/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

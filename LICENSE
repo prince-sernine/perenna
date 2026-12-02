@@ -1,0 +1,75 @@
+Perenna Source-Available License
+Version 1.0, December 2026
+
+Copyright (c) 2026 Sernine (@prince-sernine)
+Original author and owner of https://github.com/prince-sernine/perenna
+All rights reserved except as expressly granted below.
+
+1. Ownership and Pseudonymous Authorship
+For the purposes of the Berne Convention for the Protection of Literary and
+Artistic Works (Article 15(3)), the Indian Copyright Act, 1957 (Sections 23
+and 54(b)), and the United States Copyright Act (17 U.S.C. Section 302(c)),
+"Sernine" is the pseudonymous identity of the natural person who controls the
+GitHub account https://github.com/prince-sernine and its associated
+cryptographic keys, in whom all right, title, and interest in this software,
+its source code, architecture, and visual assets (collectively, the "Software")
+exclusively vest.
+
+2. Grant of Personal, Creator, and Internal Use License
+Subject to the restrictions in Section 3, the Copyright Holder grants you a
+non-exclusive, royalty-free, revocable, worldwide license to:
+  (a) Inspect, read, and audit the source code of the Software;
+  (b) Install, compile, and run the Software (and make local modifications for
+      your own workflow) for personal use, independent creator production
+      (including podcasts, videos, courses, demos, and audiobooks), and
+      internal team or organizational document listening;
+  (c) Own and freely use, publish, or monetize any audio output files (such as
+      MP3 or WAV files) that you generate by running the Software, without
+      royalties or attribution obligations to the Copyright Holder, subject
+      only to the upstream license terms of any third-party TTS model weights
+      you load (such as Kokoro-82M or Qwen3-TTS);
+  (d) Fork the official repository on GitHub solely for the purpose of
+      developing and submitting Pull Requests back to the official repository
+      at https://github.com/prince-sernine/perenna.
+
+3. Strict Prohibition on Redistribution, Cloning, and Competing Services
+You may NOT, under any circumstances, without prior written permission or a
+separate commercial license from the Copyright Holder:
+  (a) Publish, upload, distribute, sublicense, or sell copies of the Software
+      (whether unmodified or modified) on PyPI, Homebrew, npm, Docker Hub, or
+      any other public or private package registry, marketplace, or binary
+      distribution channel;
+  (b) Host, wrap, or operate the Software as a third-party TTS API, SaaS,
+      cloud endpoint, or paid/ad-supported voice-generation service for others;
+  (c) Copy, extract, adapt, port, or re-implement the Software's source code,
+      split-half SLERP voice grafting and register-lock architecture, Persona
+      Studio, pronunciation/cue compiler, or visual assets into any other CLI,
+      library, extension, app, or publicly distributed software product (even
+      under a different name, publisher identity, or icon);
+  (d) Remove, alter, or obscure any copyright, attribution, or license notices
+      in the Software;
+  (e) Use the "Perenna" name, the "Sernine" publisher identity, or the
+      Software's icons and visual assets to endorse, promote, or distribute any
+      third-party software.
+
+For commercial licensing, redistribution, or embedding inquiries, open an issue
+or reach out via https://github.com/prince-sernine/perenna.
+
+4. Contributions
+Any Pull Request, patch, or contribution you intentionally submit to the
+official repository shall be licensed to the Copyright Holder under a
+perpetual, worldwide, irrevocable, royalty-free, transferable license with the
+right to relicense, distribute, and include in official releases.
+
+5. Termination
+Your rights under this License terminate automatically and immediately without
+notice if you breach any term of Section 3.
+
+6. Disclaimer of Warranty and Limitation of Liability
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

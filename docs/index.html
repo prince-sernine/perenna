@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Perenna v1.0.0 - Interactive A/B Studio Deck</title>
+<style>
+  :root {
+    --bg: #05080d;
+    --card-a: #0a111c;
+    --card-b: #101a2a;
+    --card-c: #070d16;
+    --border: rgba(120, 158, 198, 0.16);
+    --border-hi: rgba(140, 198, 255, 0.34);
+    --text: #f3f7fc;
+    --text-dim: #92aac2;
+    --text-mute: #617890;
+    --gold: #e5c072;
+    --blue: #74b9ff;
+    --mint: #52e09d;
+    --lime: #86f65c;
+    --slate: #8fa5bc;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 68% 42% at 22% 8%, rgba(47, 116, 224, 0.11), transparent 70%),
+      radial-gradient(ellipse 56% 38% at 80% 18%, rgba(42, 199, 132, 0.08), transparent 70%),
+      radial-gradient(ellipse 60% 45% at 50% 95%, rgba(217, 169, 78, 0.06), transparent 70%);
+    padding: 36px 20px 64px;
+  }
+
+  .wrap {
+    max-width: 1020px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  /* Studio Header */
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 26px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--card-a) 0%, var(--card-b) 55%, var(--card-c) 100%);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .brand-copy h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 5px;
+    color: #f5f9ff;
+    line-height: 1.1;
+  }
+  .brand-copy p {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: rgba(12, 20, 31, 0.9);
+    border: 1px solid rgba(114, 152, 190, 0.24);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    color: #dce7f3;
+    text-decoration: none;
+    transition: border-color 0.2s, transform 0.15s, color 0.2s;
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px rgba(134, 246, 92, 0.7); }
+  .pill .gold { color: var(--gold); }
+  .pill.link:hover { border-color: var(--gold); color: #fff; transform: translateY(-1px); }
+
+  /* Deck Chassis */
+  .deck {
+    position: relative;
+    border-radius: 20px;
+    padding: 24px 28px 22px;
+    background: linear-gradient(135deg, #0a111c 0%, #101b2b 52%, #070d16 100%);
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    transition: border-color 0.25s;
+  }
+  .deck::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.9;
+  }
+  .deck.mode-directed::before {
+    background:
+      radial-gradient(ellipse 42% 65% at 14% 48%, rgba(47, 116, 224, 0.14), transparent 72%),
+      radial-gradient(ellipse 40% 60% at 84% 58%, rgba(42, 199, 132, 0.11), transparent 72%);
+  }
+  .deck.mode-stock::before {
+    background:
+      radial-gradient(ellipse 40% 60% at 18% 50%, rgba(110, 129, 150, 0.10), transparent 72%),
+      radial-gradient(ellipse 36% 55% at 82% 58%, rgba(80, 98, 118, 0.07), transparent 72%);
+  }
+  .deck.mode-multicast::before {
+    background:
+      radial-gradient(ellipse 42% 65% at 16% 50%, rgba(43, 199, 125, 0.14), transparent 72%),
+      radial-gradient(ellipse 40% 60% at 82% 56%, rgba(217, 169, 78, 0.12), transparent 72%);
+  }
+  .deck.is-playing { border-color: var(--border-hi); }
+
+  .deck-inner { position: relative; z-index: 1; }
+
+  .deck-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .deck-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 260px;
+    flex: 1;
+  }
+
+  /* Hardware Play/Pause Button */
+  .play-btn {
+    width: 52px;
+    height: 52px;
+    flex: 0 0 52px;
+    border-radius: 50%;
+    border: 1.6px solid var(--gold);
+    background: radial-gradient(circle at 35% 30%, #162538, #080f18 75%);
+    color: #f6faff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 0 22px rgba(94, 224, 160, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: transform 0.14s, box-shadow 0.2s, border-color 0.2s;
+  }
+  .play-btn:hover { transform: scale(1.05); box-shadow: 0 0 28px rgba(116, 185, 255, 0.32); }
+  .play-btn:active { transform: scale(0.97); }
+  .deck.mode-stock .play-btn { border-color: #6d8196; box-shadow: 0 0 16px rgba(110, 129, 150, 0.14); }
+  .deck.mode-directed .play-btn { border-color: #5ee0a0; }
+  .deck.mode-multicast .play-btn { border-color: #e5c072; }
+  .play-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .play-btn .icon-play { margin-left: 2px; }
+  .play-btn .icon-pause { display: none; }
+  .deck.is-playing .play-btn .icon-play { display: none; }
+  .deck.is-playing .play-btn .icon-pause { display: block; }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--blue);
+  }
+  .deck.mode-stock .eyebrow { color: var(--slate); }
+  .deck.mode-multicast .eyebrow { color: #7cf27e; }
+  .eyebrow-dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: currentColor; }
+
+  .deck-title {
+    margin-top: 3px;
+    font-size: 19px;
+    font-weight: 650;
+    color: #f6faff;
+    letter-spacing: -0.2px;
+  }
+  .deck-recipe {
+    margin-top: 4px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  /* Segmented Hardware A/B Switch */
+  .deck-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .ab-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 11px;
+    background: #070d15;
+    border: 1px solid rgba(120, 158, 198, 0.24);
+    gap: 3px;
+  }
+  .ab-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+  }
+  .ab-btn .key {
+    display: inline-grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 4px;
+    font-size: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-dim);
+  }
+  .ab-btn.active[data-mode="stock"] {
+    background: linear-gradient(180deg, #273545, #1b2633);
+    color: #edf4fb;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .ab-btn.active[data-mode="directed"] {
+    background: linear-gradient(135deg, rgba(61, 134, 232, 0.34), rgba(56, 212, 148, 0.28));
+    color: #f5fbff;
+    box-shadow: 0 0 18px rgba(67, 217, 152, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .ab-btn.active .key { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+  .timecode {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--gold);
+  }
+  .deck.mode-stock .timecode { color: #c6d4e3; }
+  .timecode span { color: var(--text-mute); font-weight: 600; font-size: 12.5px; }
+
+  /* Interactive Canvas Waveform */
+  .wave-shell {
+    position: relative;
+    width: 100%;
+    height: 132px;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+  }
+  .wave-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hover-tip {
+    position: absolute;
+    top: 4px;
+    transform: translateX(-50%);
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(8, 15, 24, 0.92);
+    border: 1px solid rgba(229, 192, 114, 0.45);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--gold);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .wave-shell.hovering .hover-tip { opacity: 1; }
+
+  /* Active Cue Strip */
+  .cue-bar {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(114, 152, 190, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .cue-live {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 24px;
+    flex: 1;
+    min-width: 240px;
+  }
+  .cue-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--mint);
+    white-space: nowrap;
+  }
+  .cue-tag-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .cue-sep { width: 1px; height: 14px; background: rgba(114, 152, 190, 0.28); }
+  .cue-caption {
+    font-size: 13.5px;
+    color: #d6e2ee;
+    line-height: 1.35;
+  }
+
+  /* Clickable Cue Jump Chips */
+  .cue-chips {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .chip {
+    border: 1px solid rgba(114, 152, 190, 0.20);
+    background: rgba(8, 15, 24, 0.72);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: border-color 0.16s, color 0.16s, background 0.16s;
+  }
+  .chip:hover { border-color: rgba(140, 198, 255, 0.48); color: #fff; }
+  .chip.active {
+    border-color: rgba(229, 192, 114, 0.65);
+    background: rgba(229, 192, 114, 0.12);
+    color: #f6e4bc;
+  }
+
+  /* Script Source Drawer */
+  .drawer-row {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .drawer-toggle {
+    background: none;
+    border: none;
+    color: var(--text-mute);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 0;
+    letter-spacing: 0.4px;
+    transition: color 0.16s;
+  }
+  .drawer-toggle:hover { color: var(--blue); }
+  .cast-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .cast-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(7, 13, 22, 0.85);
+    border: 1px solid rgba(114, 152, 190, 0.2);
+    color: #b7cde2;
+  }
+  .cast-pill strong { color: #86f65c; font-weight: 700; }
+  .cast-pill.her strong { color: var(--gold); }
+
+  .code-box {
+    display: none;
+    margin-top: 10px;
+    position: relative;
+    border-radius: 10px;
+    background: #060b12;
+    border: 1px solid rgba(114, 152, 190, 0.18);
+    padding: 14px 16px;
+  }
+  .code-box.open { display: block; }
+  .code-box pre {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #b8cde1;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    border: 1px solid rgba(114, 152, 190, 0.28);
+    background: #0e1825;
+    color: #c7d9ea;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { border-color: var(--gold); color: #fff; }
+
+  /* Transport & Shortcuts Footer */
+  .studio-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    border-radius: 14px;
+    background: rgba(10, 17, 28, 0.72);
+    border: 1px solid rgba(114, 152, 190, 0.14);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-mute);
+  }
+  .kbd-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #101b2a;
+    border: 1px solid rgba(114, 152, 190, 0.25);
+    color: #c8d9e8;
+    font-size: 10.5px;
+    margin-right: 4px;
+  }
+  .vol-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--text-dim);
+  }
+  .vol-wrap input[type="range"] {
+    width: 96px;
+    accent-color: #74b9ff;
+    cursor: pointer;
+  }
+
+  @media (max-width: 680px) {
+    .deck { padding: 18px 16px 16px; }
+    .hero { padding: 16px 18px; }
+    .deck-right { align-items: flex-start; }
+    .wave-shell { height: 110px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="brand">
+      <svg width="52" height="52" viewBox="0 0 64 64" role="img" aria-label="Perenna Split Monocle">
+        <defs>
+          <clipPath id="hLeft"><path d="M 32 6 A 26 26 0 1 0 32 58 Z"/></clipPath>
+          <clipPath id="hRight"><path d="M 32 6 A 26 26 0 1 1 32 58 Z"/></clipPath>
+        </defs>
+        <circle cx="32" cy="32" r="30.5" fill="none" stroke="#D9B675" stroke-width="0.9" opacity="0.32"/>
+        <circle cx="32" cy="32" r="26.5" fill="#09111B" stroke="#D9B675" stroke-width="2"/>
+        <g clip-path="url(#hLeft)">
+          <circle cx="32" cy="32" r="20" fill="none" stroke="#5897E8" stroke-width="1.2" opacity="0.45"/>
+          <circle cx="32" cy="32" r="13.5" fill="none" stroke="#8DBCF6" stroke-width="1.5" opacity="0.8"/>
+          <circle cx="32" cy="32" r="7.5" fill="none" stroke="#B2D4FC" stroke-width="1.7"/>
+          <path d="M 7 32 C 14 32, 17 20, 22 20 C 26.5 20, 28.5 32, 32 32" fill="none" stroke="#9BC5FA" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+        <g clip-path="url(#hRight)">
+          <path d="M 32 32 C 36 32, 38 15, 42.5 15 C 47 15, 48.5 47, 53 47 C 55.5 47, 57 29, 59 32" fill="none" stroke="#86F65C" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M 32 32 C 36.5 32, 39 23, 43.5 23 C 48 23, 49.5 40, 54 40 C 56 40, 57.5 31, 59 32" fill="none" stroke="#45DC89" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/>
+        </g>
+        <line x1="32" y1="6.5" x2="32" y2="57.5" stroke="#D9B675" stroke-width="1" opacity="0.55"/>
+      </svg>
+      <div class="brand-copy">
+        <h1>PERENNA</h1>
+        <p>Direct studio audio showcase. Hit <strong>Space</strong> to play, press <strong>A</strong> or <strong>B</strong> mid-sentence to flip live.</p>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <span class="pill"><span class="dot"></span>v1.0.0 <span class="gold">| FIRST MASK</span></span>
+      <a class="pill link" href="https://github.com/prince-sernine/perenna" target="_blank" rel="noopener">GitHub Repo -></a>
+    </div>
+  </header>
+
+  <!-- DECK 1: INSTANT PHRASE-SYNCED A/B STUDIO COMPARISON -->
+  <section class="deck mode-directed" id="deck-ab">
+    <div class="deck-inner">
+      <div class="deck-top">
+        <div class="deck-left">
+          <button class="play-btn" id="play-ab" aria-label="Play or pause Dermaphoria A/B deck">
+            <svg class="icon-play" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1"/><rect x="13.5" y="4" width="4.5" height="16" rx="1"/></svg>
+          </button>
+          <div>
+            <div class="eyebrow" id="ab-eyebrow"><span class="eyebrow-dot"></span><span>TRACK 02 / PERENNA DIRECTED / ZERO GRAFTING</span></div>
+            <h2 class="deck-title" id="ab-title">Dermaphoria - Same Raw Onyx, Perenna Directed</h2>
+            <div class="deck-recipe" id="ab-recipe">am_onyx | moods + [pitch:] + ==stress== | f32le master</div>
+          </div>
+        </div>
+        <div class="deck-right">
+          <div class="ab-switch" role="tablist" aria-label="Switch between Raw Stock Kokoro and Perenna Directed">
+            <button class="ab-btn" data-mode="stock" role="tab" aria-selected="false"><span class="key">A</span>RAW STOCK</button>
+            <button class="ab-btn active" data-mode="directed" role="tab" aria-selected="true"><span class="key">B</span>PERENNA DIRECTED</button>
+          </div>
+          <div class="timecode" id="time-ab">0:00 <span>/ 0:23</span></div>
+        </div>
+      </div>
+
+      <div class="wave-shell" id="shell-ab">
+        <canvas class="wave-canvas" id="canvas-ab"></canvas>
+        <div class="hover-tip" id="tip-ab">0:00</div>
+      </div>
+
+      <div class="cue-bar">
+        <div class="cue-live">
+          <span class="cue-tag" id="cue-tag-ab"><span class="cue-tag-dot"></span><span>URGENT 1.03x</span></span>
+          <span class="cue-sep"></span>
+          <span class="cue-caption" id="cue-cap-ab">I panicked and swallowed a handful of fireflies and black widows the inferno had not.</span>
+        </div>
+      </div>
+
+      <div class="cue-chips" id="chips-ab"></div>
+
+      <div class="drawer-row">
+        <button class="drawer-toggle" data-drawer="code-ab">[+] View demo_dermaphoria.voice.md</button>
+        <span style="font-family: var(--mono); font-size: 10.5px; color: var(--text-mute);">PHRASE-ALIGNED LIVE A/B SWITCH</span>
+      </div>
+      <div class="code-box" id="code-ab">
+        <button class="copy-btn" data-copy="src-ab">COPY</button>
+        <pre id="src-ab">---
+title: "Dermaphoria - Perenna Direction Demo (Zero Grafting)"
+mode: narrator
+voice: am_onyx
+speed: 1.0
+---
+
+&lt;!-- mood: urgent | speed: 1.03 --&gt;
+I panicked and swallowed a handful of fireflies and black widows the inferno had not. [pause: 0.35s] [mood: story | speed: 1.0 | pitch: -0.3] Shiny glass teardrops shattered between my teeth while the fireflies popped like Christmas bulbs until I coughed up ==blood and blue sparks==, [pause: 0.28s] [mood: grounded | pitch: -0.6 | speed: 0.98] starting another fire three inches behind my eyes and burning a hole through the floor of my memory. [pause: 0.55s] [mood: hushed | pitch: -1.1 | speed: 0.94] A lifetime of days, years, minutes and months... ==gone==.</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- DECK 2: VOICE LAB INVENTED MULTI-CAST SCENE -->
+  <section class="deck mode-multicast" id="deck-mc">
+    <div class="deck-inner">
+      <div class="deck-top">
+        <div class="deck-left">
+          <button class="play-btn" id="play-mc" aria-label="Play or pause Voice Lab Multi-Cast deck">
+            <svg class="icon-play" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1"/><rect x="13.5" y="4" width="4.5" height="16" rx="1"/></svg>
+          </button>
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span><span>TRACK 03 / PERENNA VOICE LAB / INVENTED MULTI-CAST</span></div>
+            <h2 class="deck-title">Mermaid Eyes - Invented Multi-Cast Scene</h2>
+            <div class="deck-recipe">+ timbre blend | @~ pitch discovery | [pitch:] drop | /IPA/</div>
+          </div>
+        </div>
+        <div class="deck-right">
+          <div class="timecode" id="time-mc">0:00 <span>/ 0:16</span></div>
+        </div>
+      </div>
+
+      <div class="cast-pills">
+        <span class="cast-pill"><strong>protagonist:</strong> 0.7*am_onyx+0.3*am_michael@~0.25*af_heart</span>
+        <span class="cast-pill her"><strong>her:</strong> 0.7*af_heart+0.3*af_aoede</span>
+      </div>
+
+      <div class="wave-shell" id="shell-mc">
+        <canvas class="wave-canvas" id="canvas-mc"></canvas>
+        <div class="hover-tip" id="tip-mc">0:00</div>
+      </div>
+
+      <div class="cue-bar">
+        <div class="cue-live">
+          <span class="cue-tag" id="cue-tag-mc"><span class="cue-tag-dot"></span><span>PROTAGONIST | GROUNDED</span></span>
+          <span class="cue-sep"></span>
+          <span class="cue-caption" id="cue-cap-mc">The rain was hammering the hotel window, and my knuckles were still split from the alley.</span>
+        </div>
+      </div>
+
+      <div class="cue-chips" id="chips-mc"></div>
+
+      <div class="drawer-row">
+        <button class="drawer-toggle" data-drawer="code-mc">[+] View demo_multicast.voice.md</button>
+        <span style="font-family: var(--mono); font-size: 10.5px; color: var(--text-mute);">2 SYNTHETIC VOICES NOT IN STOCK KOKORO</span>
+      </div>
+      <div class="code-box" id="code-mc">
+        <button class="copy-btn" data-copy="src-mc">COPY</button>
+        <pre id="src-mc">---
+mode: narrator
+speed: 1.0
+cast:
+  protagonist: 0.7*am_onyx+0.3*am_michael@~0.25*af_heart
+  her: 0.7*af_heart+0.3*af_aoede
+---
+
+&lt;!-- voice: protagonist | mood: grounded --&gt;
+The rain was hammering the hotel window, and my knuckles were still split from the alley. [pause: 0.45s] [mood: hushed | pitch: -0.45 | speed: 0.96] Her hands were caressing my back... [lulling](/lˈʌlɪŋ/) me to sleep.
+
+&lt;!-- voice: her | mood: curious --&gt;
+"You're not in a fight club, [pause: 0.22s] [mood: grounded | pitch: -0.22 | speed: 0.96] are you?"
+
+&lt;!-- voice: protagonist | mood: grounded --&gt;
+I looked into her mermaid eyes and said -- "No, love." [pause: 0.32s] [mood: grounded | pitch: -0.35 | speed: 0.97] "==Not anymore==."</pre>
+      </div>
+    </div>
+  </section>
+
+  <footer class="studio-footer">
+    <div class="kbd-row">
+      <span><span class="kbd">Space</span>Play / Pause</span>
+      <span><span class="kbd">A</span><span class="kbd">B</span>Live A/B Flip</span>
+      <span><span class="kbd">Left</span><span class="kbd">Right</span>Seek 2s</span>
+    </div>
+    <div class="vol-wrap">
+      <span>VOL</span>
+      <input type="range" id="vol-slider" min="0" max="1" step="0.02" value="1" aria-label="Master volume" />
+      <span>SERNINE / PERENNA</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+const WAVEFORMS = {"stock": {"duration": 19.26, "bars": [0.67, 0.847, 0.967, 0.886, 0.566, 0.694, 0.838, 0.963, 0.915, 0.778, 0.777, 0.622, 0.548, 0.455, 0.449, 0.816, 0.759, 0.433, 0.46, 0.469, 0.386, 0.451, 0.607, 0.68, 0.46, 0.612, 0.562, 0.48, 0.353, 0.399, 0.407, 0.38, 0.542, 0.501, 0.445, 0.456, 0.464, 0.308, 0.028, 0.028, 0.028, 0.028, 0.028, 0.44, 0.897, 0.862, 0.657, 0.884, 0.714, 0.47, 0.717, 0.662, 0.614, 0.416, 0.6, 0.816, 0.65, 0.382, 0.304, 0.557, 0.552, 0.456, 0.442, 0.453, 0.028, 0.416, 0.414, 0.551, 0.741, 0.645, 0.469, 0.491, 0.394, 0.489, 0.577, 0.469, 0.422, 0.299, 0.53, 0.428, 0.43, 0.396, 0.603, 0.49, 0.302, 0.367, 0.42, 0.467, 0.51, 0.555, 0.523, 0.413, 0.581, 0.696, 0.54, 0.437, 0.522, 0.391, 0.404, 0.487, 0.361, 0.2, 0.16, 0.265, 0.576, 0.665, 0.588, 0.576, 0.59, 0.63, 0.683, 0.54, 0.311, 0.53, 0.561, 0.374, 0.375, 0.371, 0.475, 0.526, 0.504, 0.481, 0.488, 0.449, 0.348, 0.181, 0.028, 0.439, 0.662, 0.609, 0.496, 0.469, 0.563, 0.422, 0.25, 0.357, 0.337, 0.483, 0.55, 0.487, 0.434, 0.462, 0.476, 0.427, 0.313, 0.206, 0.028, 0.028, 0.028, 0.028, 0.574, 0.9, 0.801, 0.638, 0.703, 0.625, 0.606, 0.673, 0.551, 0.366, 0.318, 0.538, 0.555, 0.414, 0.482, 0.545, 0.415, 0.443, 0.501, 0.43, 0.218, 0.215, 0.402, 0.368, 0.24, 0.028, 0.028, 0.028, 0.028, 0.028]}, "directed": {"duration": 22.56, "bars": [0.655, 0.846, 0.917, 0.778, 0.705, 0.653, 0.925, 0.921, 0.771, 0.738, 0.641, 0.57, 0.535, 0.623, 0.823, 0.706, 0.477, 0.471, 0.382, 0.285, 0.507, 0.742, 0.647, 0.649, 0.619, 0.474, 0.329, 0.421, 0.475, 0.389, 0.584, 0.52, 0.437, 0.452, 0.441, 0.254, 0.028, 0.028, 0.028, 0.347, 0.861, 0.946, 0.874, 0.939, 0.752, 0.474, 0.753, 0.699, 0.568, 0.462, 0.7, 0.762, 0.645, 0.52, 0.654, 0.62, 0.508, 0.535, 0.436, 0.028, 0.444, 0.499, 0.666, 0.747, 0.618, 0.51, 0.49, 0.37, 0.594, 0.539, 0.487, 0.42, 0.557, 0.433, 0.472, 0.474, 0.595, 0.423, 0.207, 0.028, 0.028, 0.538, 0.687, 0.679, 0.732, 0.6, 0.632, 0.455, 0.716, 0.693, 0.602, 0.571, 0.479, 0.551, 0.39, 0.426, 0.448, 0.266, 0.168, 0.028, 0.028, 0.377, 0.882, 0.967, 0.858, 0.883, 0.851, 0.628, 0.803, 0.697, 0.435, 0.603, 0.623, 0.485, 0.418, 0.452, 0.555, 0.536, 0.514, 0.573, 0.449, 0.316, 0.184, 0.028, 0.411, 0.497, 0.75, 0.665, 0.526, 0.608, 0.534, 0.322, 0.231, 0.424, 0.405, 0.534, 0.636, 0.533, 0.434, 0.437, 0.464, 0.358, 0.212, 0.028, 0.028, 0.028, 0.028, 0.375, 0.73, 0.869, 0.562, 0.652, 0.595, 0.477, 0.667, 0.572, 0.383, 0.398, 0.578, 0.578, 0.408, 0.38, 0.529, 0.464, 0.378, 0.473, 0.531, 0.357, 0.188, 0.116, 0.028, 0.028, 0.488, 0.519, 0.333, 0.194, 0.028, 0.028, 0.028, 0.028]}, "multicast": {"duration": 15.82, "bars": [0.686, 0.891, 0.973, 0.926, 0.846, 0.725, 0.542, 0.771, 0.829, 0.781, 0.697, 0.658, 0.618, 0.693, 0.517, 0.675, 0.725, 0.663, 0.697, 0.649, 0.515, 0.325, 0.18, 0.028, 0.028, 0.028, 0.028, 0.67, 0.811, 0.808, 0.843, 0.868, 0.444, 0.604, 0.586, 0.391, 0.469, 0.546, 0.66, 0.645, 0.538, 0.405, 0.723, 0.626, 0.328, 0.516, 0.605, 0.543, 0.544, 0.56, 0.377, 0.213, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.666, 0.741, 0.776, 0.738, 0.642, 0.547, 0.389, 0.674, 0.828, 0.685, 0.539, 0.532, 0.53, 0.506, 0.624, 0.657, 0.444, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.498, 0.838, 0.87, 0.682, 0.588, 0.517, 0.352, 0.376, 0.392, 0.418, 0.46, 0.284, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.784, 0.936, 0.904, 0.846, 0.791, 0.507, 0.705, 0.668, 0.321, 0.391, 0.509, 0.381, 0.227, 0.028, 0.028, 0.623, 0.885, 0.792, 0.767, 0.749, 0.581, 0.368, 0.028, 0.028, 0.028, 0.028, 0.028, 0.028, 0.293, 0.81, 0.896, 0.576, 0.76, 0.75, 0.768, 0.774, 0.826, 0.771, 0.792, 0.772, 0.82, 0.76, 0.661, 0.521, 0.582, 0.587, 0.679, 0.447, 0.561, 0.741, 0.789, 0.607, 0.293, 0.27, 0.651, 0.712, 0.434, 0.178, 0.028, 0.028, 0.028, 0.028, 0.287, 0.676, 0.944, 0.929, 0.802, 0.746, 0.697, 0.693, 0.655, 0.448, 0.25, 0.028, 0.028, 0.028, 0.028, 0.028]}};
+
+const TRACKS = {
+  stock: {
+    src: "demo/audio/track1_raw_stock_onyx.mp3",
+    eyebrow: "TRACK 01 / RAW STOCK KOKORO / ZERO TUNING",
+    title: "Dermaphoria - Raw Stock Kokoro",
+    recipe: "am_onyx | 1.0x | zero moods, zero pauses, zero master",
+    duration: WAVEFORMS.stock.duration,
+    bars: WAVEFORMS.stock.bars,
+    stops: ["#6E8196", "#8A9DB2", "#A9BACC"],
+    playhead: "#C6D4E3",
+    glow: "rgba(169, 186, 204, 0.34)",
+    cues: [
+      { start: 0.0,  end: 4.64,  tag: "RAW STOCK",           color: "#92A6BC", cap: "I panicked and swallowed a handful of fireflies and black widows the inferno had not." },
+      { start: 4.64, end: 10.90, tag: "NO MOODS / NO MASTER",color: "#92A6BC", cap: "Shiny glass teardrops shattered between my teeth... until I coughed up blood and blue sparks," },
+      { start: 10.90,end: 16.06, tag: "FLAT DELIVERY",       color: "#92A6BC", cap: "starting another fire three inches behind my eyes and burning a hole through the floor of my memory." },
+      { start: 16.06,end: 20.00, tag: "NO PITCH DROP",       color: "#92A6BC", cap: "A lifetime of days, years, minutes and months, gone." }
+    ]
+  },
+  directed: {
+    src: "demo/audio/track2_perenna_directed_onyx.mp3",
+    eyebrow: "TRACK 02 / PERENNA DIRECTED / ZERO GRAFTING",
+    title: "Dermaphoria - Same Raw Onyx, Perenna Directed",
+    recipe: "am_onyx | moods + [pitch:] + ==stress== | f32le master",
+    duration: WAVEFORMS.directed.duration,
+    bars: WAVEFORMS.directed.bars,
+    stops: ["#5CA3F5", "#43D998", "#86F668"],
+    playhead: "#F4D58D",
+    glow: "rgba(82, 224, 157, 0.38)",
+    cues: [
+      { start: 0.0,  end: 4.97,  tag: "URGENT 1.03x",           color: "#74B9FF", cap: "I panicked and swallowed a handful of fireflies and black widows the inferno had not." },
+      { start: 4.97, end: 12.74, tag: "STORY -0.3 | ==STRESS==",color: "#52D9A2", cap: "Shiny glass teardrops shattered between my teeth... until I coughed up blood and blue sparks," },
+      { start: 12.74,end: 18.50, tag: "GROUNDED -0.6",          color: "#62E294", cap: "starting another fire three inches behind my eyes and burning a hole through the floor of my memory." },
+      { start: 18.50,end: 23.00, tag: "HUSHED -1.1 | ==GONE==", color: "#F4D58D", cap: "A lifetime of days, years, minutes and months... gone." }
+    ]
+  },
+  multicast: {
+    src: "demo/audio/track3_perenna_multicast.mp3",
+    duration: WAVEFORMS.multicast.duration,
+    bars: WAVEFORMS.multicast.bars,
+    stops: ["#45DF8E", "#8AF569", "#E7C171"],
+    playhead: "#F6D88F",
+    glow: "rgba(138, 245, 105, 0.36)",
+    cues: [
+      { start: 0.0,  end: 5.08,  tag: "PROTAGONIST | GROUNDED",   color: "#7CF27E", cap: "The rain was hammering the hotel window, and my knuckles were still split from the alley." },
+      { start: 5.08, end: 8.98,  tag: "HUSHED -0.45 | /IPA/",     color: "#5EE0A0", cap: "Her hands were caressing my back... lulling me to sleep." },
+      { start: 8.98, end: 11.50, tag: "HER | CURIOUS -> -0.22",   color: "#F6D88F", cap: '"You\'re not in a fight club, are you?"' },
+      { start: 11.50,end: 16.50, tag: "PROTAGONIST | -0.35 DROP", color: "#7CF27E", cap: 'I looked into her mermaid eyes and said -- "No, love. Not anymore."' }
+    ]
+  }
+};
+
+// Piecewise-linear phrase anchors aligning Track A (stock 19.26s) <-> Track B (directed 22.56s)
+const ANCHORS_STOCK    = [0.0, 4.64, 10.90, 16.06, WAVEFORMS.stock.duration];
+const ANCHORS_DIRECTED = [0.0, 4.97, 12.74, 18.50, WAVEFORMS.directed.duration];
+
+function mapAlignedTime(t, fromArr, toArr) {
+  if (t <= fromArr[0]) return toArr[0];
+  for (let i = 0; i < fromArr.length - 1; i++) {
+    if (t <= fromArr[i + 1]) {
+      const span = Math.max(0.001, fromArr[i + 1] - fromArr[i]);
+      const f = (t - fromArr[i]) / span;
+      return toArr[i] + f * (toArr[i + 1] - toArr[i]);
+    }
+  }
+  return toArr[toArr.length - 1];
+}
+
+function fmtTime(s) {
+  const sec = Math.max(0, Math.round(s || 0));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function lerpColor(stops, frac) {
+  const f = Math.max(0, Math.min(1, frac));
+  const scaled = f * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
+  const t = scaled - idx;
+  const c0 = hexToRgb(stops[idx]);
+  const c1 = hexToRgb(stops[idx + 1]);
+  const r = Math.round(c0[0] + (c1[0] - c0[0]) * t);
+  const g = Math.round(c0[1] + (c1[1] - c0[1]) * t);
+  const b = Math.round(c0[2] + (c1[2] - c0[2]) * t);
+  return `rgb(${r},${g},${b})`;
+}
+
+// Create native Audio elements (works cleanly on GitHub Pages AND local file://)
+const audios = {
+  stock: new Audio(TRACKS.stock.src),
+  directed: new Audio(TRACKS.directed.src),
+  multicast: new Audio(TRACKS.multicast.src)
+};
+Object.values(audios).forEach(a => { a.preload = "auto"; });
+
+let activeDeck = "ab";
+let abMode = "directed";
+let masterVol = 1.0;
+
+const deckAbEl = document.getElementById("deck-ab");
+const deckMcEl = document.getElementById("deck-mc");
+
+function drawWaveform(canvas, track, progress, hoverFrac) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(200, Math.round(rect.width));
+  const h = Math.max(80, Math.round(rect.height));
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const horizon = Math.round(h * 0.69);
+  const maxUp = Math.round(h * 0.57);
+  const maxDn = Math.round(h * 0.24);
+  const bars = track.bars;
+  const n = bars.length;
+  const pitch = w / n;
+  const barW = Math.max(1.8, Math.min(3.4, pitch * 0.60));
+  const playX = Math.max(0, Math.min(w, progress * w));
+
+  // Subtle acoustic dB reference hairlines
+  ctx.strokeStyle = "rgba(127, 162, 200, 0.07)";
+  ctx.lineWidth = 1;
+  [horizon - maxUp * 0.45, horizon - maxUp * 0.85].forEach(y => {
+    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(w, Math.round(y) + 0.5); ctx.stroke();
+  });
+
+  // Horizon divider
+  const hGrad = ctx.createLinearGradient(0, 0, w, 0);
+  hGrad.addColorStop(0, "rgba(72, 100, 130, 0)");
+  hGrad.addColorStop(0.5, "rgba(92, 128, 166, 0.34)");
+  hGrad.addColorStop(1, "rgba(72, 100, 130, 0)");
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, horizon + 1, w, 1);
+
+  for (let i = 0; i < n; i++) {
+    const bx = i * pitch + (pitch - barW) * 0.5;
+    const amp = bars[i];
+    const up = Math.max(2, amp * maxUp);
+    const dn = Math.max(1.5, amp * maxDn);
+    const frac = i / (n - 1);
+    const isPlayed = bx + barW * 0.5 <= playX;
+    const isHovered = hoverFrac !== null && !isPlayed && (bx <= hoverFrac * w);
+
+    if (isPlayed) {
+      const col = lerpColor(track.stops, frac);
+      ctx.save();
+      ctx.shadowColor = track.glow;
+      ctx.shadowBlur = 7;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(bx, horizon - up, barW, up, [2, 2, 0, 0]);
+      ctx.fill();
+      ctx.restore();
+
+      const rGrad = ctx.createLinearGradient(0, horizon + 3, 0, horizon + 3 + dn);
+      rGrad.addColorStop(0, col.replace("rgb(", "rgba(").replace(")", ", 0.32)"));
+      rGrad.addColorStop(1, col.replace("rgb(", "rgba(").replace(")", ", 0.01)"));
+      ctx.fillStyle = rGrad;
+      ctx.fillRect(bx, horizon + 3, barW, dn);
+    } else {
+      ctx.fillStyle = isHovered ? "rgba(134, 164, 194, 0.52)" : "rgba(56, 78, 101, 0.72)";
+      ctx.beginPath();
+      ctx.roundRect(bx, horizon - up, barW, up, [2, 2, 0, 0]);
+      ctx.fill();
+
+      const rGrad = ctx.createLinearGradient(0, horizon + 3, 0, horizon + 3 + dn);
+      rGrad.addColorStop(0, "rgba(44, 63, 84, 0.28)");
+      rGrad.addColorStop(1, "rgba(44, 63, 84, 0.0)");
+      ctx.fillStyle = rGrad;
+      ctx.fillRect(bx, horizon + 3, barW, dn);
+    }
+  }
+
+  // Hover scrub ghost line
+  if (hoverFrac !== null) {
+    const hx = hoverFrac * w;
+    ctx.strokeStyle = "rgba(240, 214, 148, 0.40)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hx, 6); ctx.lineTo(hx, h - 6); ctx.stroke();
+  }
+
+  // Luminous playhead needle + diamond jewel
+  if (progress > 0.0005) {
+    ctx.save();
+    ctx.shadowColor = track.playhead;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = track.playhead;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(playX, 10);
+    ctx.lineTo(playX, h - 8);
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFF7E2";
+    ctx.beginPath();
+    ctx.moveTo(playX, horizon - 4);
+    ctx.lineTo(playX + 4.5, horizon + 1.5);
+    ctx.lineTo(playX, horizon + 7);
+    ctx.lineTo(playX - 4.5, horizon + 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function getActiveCue(track, t) {
+  for (let i = 0; i < track.cues.length; i++) {
+    if (t >= track.cues[i].start && t < track.cues[i].end) return i;
+  }
+  return track.cues.length - 1;
+}
+
+function buildChips(containerId, trackKey, onJump) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = "";
+  TRACKS[trackKey].cues.forEach((c, idx) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (idx === 0 ? " active" : "");
+    b.textContent = `${fmtTime(c.start)}  ${c.tag}`;
+    b.addEventListener("click", () => onJump(idx));
+    el.appendChild(b);
+  });
+}
+
+function pauseAll(exceptKey) {
+  Object.entries(audios).forEach(([k, a]) => {
+    if (k !== exceptKey && !a.paused) a.pause();
+  });
+}
+
+function syncDeckUi() {
+  const abAudio = audios[abMode];
+  const abTrack = TRACKS[abMode];
+  const abDur = (abAudio.duration && isFinite(abAudio.duration)) ? abAudio.duration : abTrack.duration;
+  const abTime = abAudio.currentTime || 0;
+  const abProg = Math.max(0, Math.min(1, abTime / Math.max(0.1, abDur)));
+  deckAbEl.classList.toggle("is-playing", !abAudio.paused);
+  document.getElementById("time-ab").innerHTML = `${fmtTime(abTime)} <span>/ ${fmtTime(abDur)}</span>`;
+  const abCueIdx = getActiveCue(abTrack, abTime);
+  const abCue = abTrack.cues[abCueIdx];
+  const abTag = document.getElementById("cue-tag-ab");
+  abTag.style.color = abCue.color;
+  abTag.querySelector("span:last-child").textContent = abCue.tag;
+  document.getElementById("cue-cap-ab").textContent = abCue.cap;
+  Array.from(document.getElementById("chips-ab").children).forEach((ch, i) => ch.classList.toggle("active", i === abCueIdx));
+  drawWaveform(document.getElementById("canvas-ab"), abTrack, abProg, hoverState.ab);
+
+  const mcAudio = audios.multicast;
+  const mcTrack = TRACKS.multicast;
+  const mcDur = (mcAudio.duration && isFinite(mcAudio.duration)) ? mcAudio.duration : mcTrack.duration;
+  const mcTime = mcAudio.currentTime || 0;
+  const mcProg = Math.max(0, Math.min(1, mcTime / Math.max(0.1, mcDur)));
+  deckMcEl.classList.toggle("is-playing", !mcAudio.paused);
+  document.getElementById("time-mc").innerHTML = `${fmtTime(mcTime)} <span>/ ${fmtTime(mcDur)}</span>`;
+  const mcCueIdx = getActiveCue(mcTrack, mcTime);
+  const mcCue = mcTrack.cues[mcCueIdx];
+  const mcTag = document.getElementById("cue-tag-mc");
+  mcTag.style.color = mcCue.color;
+  mcTag.querySelector("span:last-child").textContent = mcCue.tag;
+  document.getElementById("cue-cap-mc").textContent = mcCue.cap;
+  Array.from(document.getElementById("chips-mc").children).forEach((ch, i) => ch.classList.toggle("active", i === mcCueIdx));
+  drawWaveform(document.getElementById("canvas-mc"), mcTrack, mcProg, hoverState.mc);
+}
+
+function setAbMode(nextMode) {
+  if (nextMode === abMode) return;
+  const oldAudio = audios[abMode];
+  const newAudio = audios[nextMode];
+  const wasPlaying = !oldAudio.paused;
+  const mappedTime = nextMode === "directed"
+    ? mapAlignedTime(oldAudio.currentTime || 0, ANCHORS_STOCK, ANCHORS_DIRECTED)
+    : mapAlignedTime(oldAudio.currentTime || 0, ANCHORS_DIRECTED, ANCHORS_STOCK);
+
+  oldAudio.pause();
+  abMode = nextMode;
+  activeDeck = "ab";
+  deckAbEl.classList.remove("mode-stock", "mode-directed");
+  deckAbEl.classList.add("mode-" + abMode);
+
+  const tr = TRACKS[abMode];
+  document.getElementById("ab-eyebrow").querySelector("span:last-child").textContent = tr.eyebrow;
+  document.getElementById("ab-title").textContent = tr.title;
+  document.getElementById("ab-recipe").textContent = tr.recipe;
+  document.querySelectorAll(".ab-btn").forEach(btn => {
+    const isOn = btn.dataset.mode === abMode;
+    btn.classList.toggle("active", isOn);
+    btn.setAttribute("aria-selected", String(isOn));
+  });
+
+  buildChips("chips-ab", abMode, (idx) => {
+    activeDeck = "ab";
+    pauseAll(abMode);
+    audios[abMode].currentTime = TRACKS[abMode].cues[idx].start;
+    audios[abMode].volume = masterVol;
+    audios[abMode].play().catch(() => {});
+  });
+
+  const seekTarget = Math.min(mappedTime, Math.max(0, tr.duration - 0.15));
+  const applySeekAndPlay = () => {
+    try { newAudio.currentTime = seekTarget; } catch (_) {}
+    if (wasPlaying) {
+      pauseAll(abMode);
+      newAudio.volume = masterVol;
+      newAudio.play().catch(() => {});
+    }
+    syncDeckUi();
+  };
+  if (newAudio.readyState >= 1) {
+    applySeekAndPlay();
+  } else {
+    newAudio.addEventListener("loadedmetadata", applySeekAndPlay, { once: true });
+    newAudio.load();
+  }
+}
+
+document.querySelectorAll(".ab-btn").forEach(btn => {
+  btn.addEventListener("click", () => setAbMode(btn.dataset.mode));
+});
+
+document.getElementById("play-ab").addEventListener("click", () => {
+  activeDeck = "ab";
+  const a = audios[abMode];
+  if (a.paused) {
+    pauseAll(abMode);
+    a.volume = masterVol;
+    a.play().catch(() => {});
+  } else {
+    a.pause();
+  }
+  syncDeckUi();
+});
+
+document.getElementById("play-mc").addEventListener("click", () => {
+  activeDeck = "mc";
+  const a = audios.multicast;
+  if (a.paused) {
+    pauseAll("multicast");
+    a.volume = masterVol;
+    a.play().catch(() => {});
+  } else {
+    a.pause();
+  }
+  syncDeckUi();
+});
+
+// Interactive click/drag scrubbing on both waveforms
+const hoverState = { ab: null, mc: null };
+
+function wireScrubber(shellId, tipId, deckId, getTarget) {
+  const shell = document.getElementById(shellId);
+  const tip = document.getElementById(tipId);
+  let dragging = false;
+
+  function fracFromEvent(e) {
+    const r = shell.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+  }
+
+  function seekToFrac(frac, autoPlay) {
+    const { key, audio, track } = getTarget();
+    activeDeck = deckId;
+    const dur = (audio.duration && isFinite(audio.duration)) ? audio.duration : track.duration;
+    audio.currentTime = frac * dur;
+    if (autoPlay) {
+      pauseAll(key);
+      audio.volume = masterVol;
+      audio.play().catch(() => {});
+    }
+    syncDeckUi();
+  }
+
+  shell.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    shell.setPointerCapture(e.pointerId);
+    seekToFrac(fracFromEvent(e), true);
+  });
+  shell.addEventListener("pointermove", (e) => {
+    const frac = fracFromEvent(e);
+    hoverState[deckId] = frac;
+    const { track } = getTarget();
+    tip.style.left = `${(frac * 100).toFixed(2)}%`;
+    tip.textContent = fmtTime(frac * track.duration);
+    shell.classList.add("hovering");
+    if (dragging) seekToFrac(frac, false);
+    else syncDeckUi();
+  });
+  shell.addEventListener("pointerup", () => { dragging = false; });
+  shell.addEventListener("pointerleave", () => {
+    dragging = false;
+    hoverState[deckId] = null;
+    shell.classList.remove("hovering");
+    syncDeckUi();
+  });
+}
+
+wireScrubber("shell-ab", "tip-ab", "ab", () => ({ key: abMode, audio: audios[abMode], track: TRACKS[abMode] }));
+wireScrubber("shell-mc", "tip-mc", "mc", () => ({ key: "multicast", audio: audios.multicast, track: TRACKS.multicast }));
+
+// Drawers & Copy buttons
+document.querySelectorAll(".drawer-toggle").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const box = document.getElementById(btn.dataset.drawer);
+    const open = box.classList.toggle("open");
+    btn.textContent = (open ? "[-] Hide " : "[+] View ") + btn.textContent.replace(/^\[[+-]\] (View|Hide) /, "");
+  });
+});
+
+document.querySelectorAll(".copy-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const txt = document.getElementById(btn.dataset.copy).textContent;
+    navigator.clipboard?.writeText(txt).then(() => {
+      btn.textContent = "COPIED";
+      setTimeout(() => { btn.textContent = "COPY"; }, 1400);
+    });
+  });
+});
+
+// Master volume
+document.getElementById("vol-slider").addEventListener("input", (e) => {
+  masterVol = parseFloat(e.target.value);
+  Object.values(audios).forEach(a => { a.volume = masterVol; });
+});
+
+// Keyboard shortcuts
+window.addEventListener("keydown", (e) => {
+  if (e.target && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    document.getElementById(activeDeck === "ab" ? "play-ab" : "play-mc").click();
+  } else if (e.key === "a" || e.key === "A") {
+    setAbMode("stock");
+  } else if (e.key === "b" || e.key === "B") {
+    setAbMode("directed");
+  } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    const audio = activeDeck === "ab" ? audios[abMode] : audios.multicast;
+    audio.currentTime = Math.max(0, Math.min(audio.duration || 20, (audio.currentTime || 0) + (e.key === "ArrowRight" ? 2 : -2)));
+    syncDeckUi();
+  }
+});
+
+// Initialize chips + 60fps smooth animation loop
+buildChips("chips-ab", abMode, (idx) => {
+  activeDeck = "ab";
+  pauseAll(abMode);
+  audios[abMode].currentTime = TRACKS[abMode].cues[idx].start;
+  audios[abMode].volume = masterVol;
+  audios[abMode].play().catch(() => {});
+});
+buildChips("chips-mc", "multicast", (idx) => {
+  activeDeck = "mc";
+  pauseAll("multicast");
+  audios.multicast.currentTime = TRACKS.multicast.cues[idx].start;
+  audios.multicast.volume = masterVol;
+  audios.multicast.play().catch(() => {});
+});
+
+function tick() {
+  syncDeckUi();
+  requestAnimationFrame(tick);
+}
+window.addEventListener("resize", syncDeckUi);
+tick();
+</script>
+</body>
+</html>

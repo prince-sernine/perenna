@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="210" viewBox="0 0 860 210" role="img" aria-label="Perenna v1.0.0 First Mask - Local Document-to-MP3 Compiler by Sernine">
+  <defs>
+    <linearGradient id="bgCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090F17"/>
+      <stop offset="55%" stop-color="#0E1724"/>
+      <stop offset="100%" stop-color="#091019"/>
+    </linearGradient>
+    <linearGradient id="rimMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C8D6E5"/>
+      <stop offset="48%" stop-color="#5B7087"/>
+      <stop offset="100%" stop-color="#D9B675"/>
+    </linearGradient>
+    <linearGradient id="timbreStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9BC5FA"/>
+      <stop offset="100%" stop-color="#4A86DC"/>
+    </linearGradient>
+    <linearGradient id="prosodyStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#45DC89"/>
+      <stop offset="100%" stop-color="#86F65C"/>
+    </linearGradient>
+    <linearGradient id="goldCord" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D9B675" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#C29F5E" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#D9B675" stop-opacity="0.12"/>
+    </linearGradient>
+    <radialGradient id="lensLeftGlow" cx="35%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#5897E8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0B1119" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lensRightGlow" cx="68%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#86F65C" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#0B1119" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ambientGlow" cx="18%" cy="48%" r="36%">
+      <stop offset="0%" stop-color="#5897E8" stop-opacity="0.11"/>
+      <stop offset="60%" stop-color="#45DC89" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#090F17" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clipLensLeftStrict">
+      <path d="M 156 44 A 52 52 0 1 0 156 148 Z"/>
+    </clipPath>
+    <clipPath id="clipLensRightStrict">
+      <path d="M 156 44 A 52 52 0 1 1 156 148 Z"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .wordmark { font: 800 46px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #F2F7FC; letter-spacing: 7px; }
+    .epigraph { font: 600 9.8px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #D9B675; letter-spacing: 1.05px; }
+    .subline { font: 500 9.4px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #8B9BAE; letter-spacing: 0.55px; }
+    .micro { font: 600 9px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.7px; }
+    .pillVer { font: 700 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #E6EDF3; letter-spacing: 0.7px; }
+    .pillCode { font: 700 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #D9B675; letter-spacing: 0.8px; }
+    .sig { font: 600 9.5px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #51667B; letter-spacing: 1.2px; }
+  </style>
+
+  <!-- Main obsidian card -->
+  <rect x="0.75" y="0.75" width="858.5" height="208.5" rx="16" fill="url(#bgCard)" stroke="#1E2D3D" stroke-width="1.5"/>
+  <rect x="2" y="2" width="856" height="206" rx="15" fill="url(#ambientGlow)" stroke="#152230" stroke-width="0.75"/>
+
+  <!-- Top-right release codename pill -->
+  <rect x="646" y="18" width="192" height="25" rx="12.5" fill="#101A26" stroke="#26394D" stroke-width="1"/>
+  <circle cx="662" cy="30.5" r="3.6" fill="#86F65C"/>
+  <text x="673" y="34" class="pillVer">v1.0.0</text>
+  <text x="720" y="34" class="pillVer" fill="#3D5267">|</text>
+  <text x="731" y="34" class="pillCode">FIRST MASK</text>
+
+  <!-- Monocle lens backing & outer dark ring -->
+  <circle cx="156" cy="96" r="61" fill="none" stroke="#1A2939" stroke-width="1.2"/>
+  <circle cx="156" cy="96" r="54" fill="#0B131E"/>
+
+  <!-- Left Hemisphere: Timbre [:128] harmonic cavity contours -->
+  <g clip-path="url(#clipLensLeftStrict)">
+    <circle cx="156" cy="96" r="54" fill="url(#lensLeftGlow)"/>
+    <circle cx="156" cy="96" r="42" fill="none" stroke="url(#timbreStroke)" stroke-width="1.4" opacity="0.45"/>
+    <circle cx="156" cy="96" r="30" fill="none" stroke="url(#timbreStroke)" stroke-width="1.8" opacity="0.75"/>
+    <circle cx="156" cy="96" r="18" fill="none" stroke="#9BC5FA" stroke-width="2.1" opacity="0.95"/>
+    <path d="M 104 96 C 118 96, 124 72, 136 72 C 146 72, 148 96, 156 96" fill="none" stroke="#8DBCF6" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+    <path d="M 104 96 C 118 96, 124 120, 136 120 C 146 120, 148 96, 156 96" fill="none" stroke="#5897E8" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>
+  </g>
+
+  <!-- Right Hemisphere: Prosody [128:] flowing speech-envelope wave -->
+  <g clip-path="url(#clipLensRightStrict)">
+    <circle cx="156" cy="96" r="54" fill="url(#lensRightGlow)"/>
+    <path d="M 156 96 C 164 96, 168 62, 177 62 C 186 62, 189 124, 198 124 C 204 124, 206 86, 211 96 L 211 150 L 156 150 Z" fill="#45DC89" opacity="0.11"/>
+    <path d="M 156 96 C 164 96, 168 62, 177 62 C 186 62, 189 124, 198 124 C 204 124, 206 86, 211 96" fill="none" stroke="url(#prosodyStroke)" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 156 96 C 166 96, 171 78, 180 78 C 189 78, 192 111, 201 111 C 206 111, 208 93, 211 96" fill="none" stroke="#86F65C" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/>
+  </g>
+
+  <!-- Subtle glass specular highlight -->
+  <path d="M 116 64 A 49 49 0 0 1 144 48" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.16"/>
+
+  <!-- Monocle metallic rim -->
+  <circle cx="156" cy="96" r="54.5" fill="none" stroke="url(#rimMetal)" stroke-width="2.6"/>
+
+  <!-- Vertical Acoustic Meridian seam + top/bottom ticks -->
+  <line x1="156" y1="31" x2="156" y2="161" stroke="#9EB4CA" stroke-width="1.1" stroke-dasharray="3,3" opacity="0.72"/>
+  <polygon points="156,36 159.5,41 156,46 152.5,41" fill="#D9B675"/>
+  <polygon points="156,146 159.5,151 156,156 152.5,151" fill="#D9B675"/>
+
+  <!-- Monocle lug clasp (3:20 position) + sweeping champagne-gold cord into wordmark rule -->
+  <circle cx="212" cy="111" r="4.2" fill="#0E1724" stroke="#D9B675" stroke-width="1.8"/>
+  <path d="M 216 113 C 244 128, 250 170, 294 170 L 832 170" fill="none" stroke="url(#goldCord)" stroke-width="1.4" stroke-linecap="round"/>
+
+  <!-- Vector labels cleanly below lens -->
+  <text x="115" y="177" class="micro" fill="#8DBCF6" text-anchor="middle">TIMBRE [:128]</text>
+  <text x="197" y="177" class="micro" fill="#86F65C" text-anchor="middle">PROSODY [128:]</text>
+
+  <!-- Editorial wordmark block -->
+  <text x="288" y="97" class="wordmark">PERENNA</text>
+  <text x="291" y="122" class="epigraph">LOCAL DOCUMENT-TO-MP3 COMPILER. SPLIT-HALF GRAFTING. STUDIO MASTERED.</text>
+  <text x="291" y="143" class="subline">KOKORO TIMBRE@PROSODY ALGEBRA  +  MOODS &amp; INLINE PIVOTS  +  OPTIONAL QWEN3-TTS</text>
+
+  <!-- Quiet bottom signature -->
+  <text x="832" y="191" class="sig" text-anchor="end">BY SERNINE  |  LOCAL FIRST</text>
+</svg>

@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="454" viewBox="0 0 900 454" role="img" aria-label="Kokoro Throughput Benchmark: Perenna vs Stock Wrappers">
+  <defs>
+    <linearGradient id="gradGpu" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4CE08A"/>
+      <stop offset="100%" stop-color="#86F65C"/>
+    </linearGradient>
+    <linearGradient id="gradCpuPar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4E8EE6"/>
+      <stop offset="100%" stop-color="#8DBCF6"/>
+    </linearGradient>
+    <linearGradient id="gradCpu1w" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4FA39B"/>
+      <stop offset="100%" stop-color="#92D6BE"/>
+    </linearGradient>
+    <linearGradient id="gradStock" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4E5D6C"/>
+      <stop offset="100%" stop-color="#6E7F91"/>
+    </linearGradient>
+    <linearGradient id="gradQwen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D49546"/>
+      <stop offset="100%" stop-color="#E8BA6F"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #F0F6FC; }
+    .sub { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8B949E; }
+    .colhdr { font: 700 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #7D8B99; letter-spacing: 0.6px; }
+    .axis { font: 500 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #6E7D8C; }
+    .label { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #E6EDF3; }
+    .labelDim { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #9EAAB7; }
+    .labelSub { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #7D8B99; }
+    .val { font: 700 13.5px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+    .docTime { font: 500 12.5px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #C9D1D9; }
+    .docDim { font: 500 12.5px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #8B949E; }
+    .pillTitle { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #E6EDF3; }
+    .pillBody { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #9BB0C5; }
+    .foot { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #7D8B99; }
+  </style>
+
+  <!-- Card background -->
+  <rect x="0.75" y="0.75" width="898.5" height="452.5" rx="14" fill="#0B1119" stroke="#1E2C3A" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="36" class="title">Kokoro Throughput: Perenna vs Stock Wrappers</text>
+  <text x="28" y="55" class="sub">Steady-state realtime multiplier (higher is faster)  |  Core i5-8300H (4C/8T) + GTX 1060 6 GB  |  60s audio</text>
+  <line x1="28" y1="69" x2="872" y2="69" stroke="#1E2C3A" stroke-width="1"/>
+
+  <!-- Column headers and axis ticks (track x=332..686, w=354 for 0..9x -> 39.33px/x) -->
+  <text x="28" y="92" class="colhdr">ENGINE / MODE</text>
+  <text x="332" y="92" class="axis">0x</text>
+  <text x="411" y="92" class="axis" text-anchor="middle">2x</text>
+  <text x="489" y="92" class="axis" text-anchor="middle">4x</text>
+  <text x="568" y="92" class="axis" text-anchor="middle">6x</text>
+  <text x="647" y="92" class="axis" text-anchor="middle">8x RT</text>
+  <text x="706" y="92" class="colhdr">SPEED</text>
+  <text x="798" y="92" class="colhdr">40-MIN DOC</text>
+
+  <!-- Vertical gridlines -->
+  <line x1="332" y1="100" x2="332" y2="362" stroke="#243447" stroke-width="1"/>
+  <line x1="411" y1="100" x2="411" y2="362" stroke="#1A2634" stroke-width="1" stroke-dasharray="3,3"/>
+  <line x1="489" y1="100" x2="489" y2="362" stroke="#1A2634" stroke-width="1" stroke-dasharray="3,3"/>
+  <line x1="568" y1="100" x2="568" y2="362" stroke="#1A2634" stroke-width="1" stroke-dasharray="3,3"/>
+  <line x1="647" y1="100" x2="647" y2="362" stroke="#1A2634" stroke-width="1" stroke-dasharray="3,3"/>
+
+  <!-- Row 1: Perenna GPU Auto 2w (8.09x RT -> w=318) -->
+  <text x="28" y="123" class="label">Perenna GPU (Auto 2 Workers)</text>
+  <text x="28" y="139" class="labelSub">CUDA ONNX, 6.62x on 1w (6.4x vs stock)</text>
+  <rect x="332" y="111" width="354" height="28" rx="6" fill="#131C26"/>
+  <rect x="332" y="111" width="318" height="28" rx="6" fill="url(#gradGpu)"/>
+  <text x="706" y="130" class="val" fill="#86F65C">8.09x RT</text>
+  <text x="798" y="130" class="docTime">~4.9 min</text>
+
+  <!-- Row 2: Perenna CPU Auto 2w (1.77x RT -> w=70) -->
+  <text x="28" y="176" class="label">Perenna CPU (Auto 2 Workers)</text>
+  <text x="28" y="192" class="labelSub">Out-of-the-box default (+39% vs stock)</text>
+  <rect x="332" y="164" width="354" height="28" rx="6" fill="#131C26"/>
+  <rect x="332" y="164" width="70" height="28" rx="6" fill="url(#gradCpuPar)"/>
+  <text x="706" y="183" class="val" fill="#8DBCF6">1.77x RT</text>
+  <text x="798" y="183" class="docTime">~22.6 min</text>
+
+  <!-- Row 3: Perenna CPU 1w Tuned (1.41x RT -> w=55) -->
+  <text x="28" y="229" class="label">Perenna CPU (1 Worker Tuned)</text>
+  <text x="28" y="245" class="labelSub">Physical cores + ORT_ALL (+11%, -27% load)</text>
+  <rect x="332" y="217" width="354" height="28" rx="6" fill="#131C26"/>
+  <rect x="332" y="217" width="55" height="28" rx="6" fill="url(#gradCpu1w)"/>
+  <text x="706" y="236" class="val" fill="#92D6BE">1.41x RT</text>
+  <text x="798" y="236" class="docTime">~28.4 min</text>
+
+  <!-- Row 4: Stock Kokoro Wrappers Baseline (1.27x RT -> w=50) -->
+  <text x="28" y="282" class="labelDim">Stock Kokoro Wrappers (CPU)</text>
+  <text x="28" y="298" class="labelSub">Standard unpinned single-worker baseline</text>
+  <rect x="332" y="270" width="354" height="28" rx="6" fill="#131C26"/>
+  <rect x="332" y="270" width="50" height="28" rx="6" fill="url(#gradStock)"/>
+  <text x="706" y="289" class="val" fill="#8B949E">1.27x RT</text>
+  <text x="798" y="289" class="docDim">~31.5 min</text>
+
+  <!-- Row 5: Qwen3-TTS 0.6B GPU (0.15x RT -> w=12) -->
+  <text x="28" y="335" class="label">Qwen3-TTS 0.6B (CUDA GPU)</text>
+  <text x="28" y="351" class="labelSub">Pascal fp32 hero lines (faster in bf16)</text>
+  <rect x="332" y="323" width="354" height="28" rx="6" fill="#131C26"/>
+  <rect x="332" y="323" width="12" height="28" rx="5" fill="url(#gradQwen)"/>
+  <text x="706" y="342" class="val" fill="#E8BA6F">0.15x RT</text>
+  <text x="798" y="342" class="docDim">~4.4 hrs</text>
+
+  <!-- Bottom Cache & Fidelity Banner (plenty of horizontal margin) -->
+  <rect x="28" y="378" width="844" height="56" rx="9" fill="#121B26" stroke="#223447" stroke-width="1"/>
+  <circle cx="46" cy="398" r="4.5" fill="#86F65C"/>
+  <text x="59" y="402" class="pillTitle">SHA-256 Chunk Cache:</text>
+  <text x="206" y="402" class="pillBody">Edit 1 paragraph in watch mode -> ~1-2s rebuild (~0.4s full cache hit).</text>
+  <text x="59" y="422" class="foot">Every Perenna run delivers --flow prosody lifting and full fp32 quality. Scales to 4 workers on 8+ core CPUs.</text>
+</svg>
