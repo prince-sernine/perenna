@@ -27,19 +27,16 @@ Most local TTS tools hand you a single stiff voice droning through raw text, tri
 - **Or audition each track inline below:** three separate decks so you can compare them directly without scrubbing one long file.
 
 **1. Raw Stock Kokoro (`am_onyx` on *Dermaphoria* by Craig Clevenger)** -- literally `kokoro.create(raw_text)`: zero Perenna moods, pauses, pitch drops, or mastering.
-<div align="center">
-  <img src="docs/demo/track1_raw_stock.png" alt="Track 1 - Raw Stock Kokoro Baseline (Dermaphoria Excerpt)" width="860" />
-</div>
+
+https://github.com/user-attachments/assets/5d9ad657-2e46-4720-a43b-b8c1989c7a18
 
 **2. Same Raw Voice, Directed by Perenna (Zero Grafting)** -- exact same raw `am_onyx` voice (`--flow` preserves Onyx's ~86 Hz gravel untouched), transformed purely with moods (`urgent -> story -> grounded -> hushed`), continuous inline `[pitch: -0.3 -> -0.6 -> -1.1]` chest-voice drops, `[pause:]` beats, phoneme-space `==stress==`, and clean `f32le` mastering. Script: [`demo_dermaphoria.voice.md`](docs/examples/demo_dermaphoria.voice.md).
-<div align="center">
-  <img src="docs/demo/track2_perenna_directed.png" alt="Track 2 - Perenna Directed am_onyx (Zero Grafting)" width="860" />
-</div>
+
+https://github.com/user-attachments/assets/e6c2315d-d543-419a-acf2-3220ba0478f3
 
 **3. Perenna Voice Lab: Invented Cast (`+` & `@~`) + Multi-Voice + Moods + `/IPA/`** -- two voices that do not exist in stock Kokoro (`0.7*am_onyx+0.3*am_michael@~0.25*af_heart` and `0.7*af_heart+0.3*af_aoede`), same-voice register drops on `"lulling"`, `"are you?"`, and `"Not anymore."`, inline `[lulling](/lˈʌlɪŋ/)`, and timed beats. Script: [`demo_multicast.voice.md`](docs/examples/demo_multicast.voice.md).
-<div align="center">
-  <img src="docs/demo/track3_perenna_multicast.png" alt="Track 3 - Perenna Voice Lab Invented Multi-Cast Scene" width="860" />
-</div>
+
+https://github.com/user-attachments/assets/e6dbfc5a-717d-4979-aae5-6d6fe80c7442
 
 ```text
 $ perenna book.epub --preset novel
