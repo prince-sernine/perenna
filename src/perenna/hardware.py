@@ -23,6 +23,7 @@ class NvidiaGpuInfo:
     compute_minor: int
     driver_version: str
     vram_mib: int
+    free_vram_mib: int = 0
 
     @property
     def compute_cap(self) -> tuple[int, int]:
@@ -193,7 +194,7 @@ def detect_nvidia_gpu() -> NvidiaGpuInfo | None:
         proc = subprocess.run(
             [
                 exe,
-                "--query-gpu=name,compute_cap,driver_version,memory.total",
+                "--query-gpu=name,compute_cap,driver_version,memory.total,memory.free",
                 "--format=csv,noheader,nounits",
             ],
             capture_output=True,
@@ -222,12 +223,19 @@ def detect_nvidia_gpu() -> NvidiaGpuInfo | None:
             continue
         if vram_mib < 512 or major <= 0:
             continue
+        free_vram_mib = 0
+        if len(parts) >= 5:
+            try:
+                free_vram_mib = max(0, int(float(parts[4])))
+            except ValueError:
+                free_vram_mib = 0
         info = NvidiaGpuInfo(
             name=name,
             compute_major=major,
             compute_minor=minor,
             driver_version=driver_str,
             vram_mib=vram_mib,
+            free_vram_mib=free_vram_mib,
         )
         if best is None or info.vram_mib > best.vram_mib:
             best = info

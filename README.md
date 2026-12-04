@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/banner.svg" alt="Perenna v1.0.0 First Mask - Local Document-to-MP3 Compiler by Sernine" width="860" />
+<img src="docs/img/banner.svg" alt="Perenna v1.0.1 First Mask - Local Document-to-MP3 Compiler by Sernine" width="860" />
 
 <p>
   <a href="#hardware-benchmarks--guardrails"><img src="https://img.shields.io/badge/Windows-CPU%20%2B%20CUDA-0F2028?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzhEQkNGNiI+PHBhdGggZD0iTTAgMGgxMS4zNzd2MTEuMzcySDB6bTEyLjYyMyAwSDI0djExLjM3MkgxMi42MjN6TTAgMTIuNjIzaDExLjM3N1YyNEgwem0xMi42MjMgMEgyNFYyNEgxMi42MjN6Ii8+PC9zdmc+" alt="Windows" height="24" /></a>
@@ -8,7 +8,7 @@
   <a href="#hardware-benchmarks--guardrails"><img src="https://img.shields.io/badge/Linux-CPU%20%2B%20CUDA-0F2028?style=flat-square&logo=linux&logoColor=8DBCF6" alt="Linux" height="24" /></a>
 </p>
 <p>
-  <img src="https://img.shields.io/badge/v1.0.0-First%20Mask-0B1119?style=flat-square&labelColor=131C26&color=D9B675" alt="v1.0.0 First Mask" height="22" />
+  <img src="https://img.shields.io/badge/v1.0.1-First%20Mask-0B1119?style=flat-square&labelColor=131C26&color=D9B675" alt="v1.0.1 First Mask" height="22" />
   <img src="https://img.shields.io/badge/Python-3.11%2B-0B1119?style=flat-square&labelColor=131C26&color=86F65C&logo=python&logoColor=86F65C" alt="Python 3.11+" height="22" />
   <img src="https://img.shields.io/badge/Kokoro--82M-ONNX%20CPU%20%2F%20CUDA-0B1119?style=flat-square&labelColor=131C26&color=8DBCF6&logo=onnx&logoColor=8DBCF6" alt="Kokoro-82M ONNX" height="22" />
   <img src="https://img.shields.io/badge/Qwen3--TTS-0.6B%20Optional-0B1119?style=flat-square&labelColor=131C26&color=E8BA6F&logo=nvidia&logoColor=E8BA6F" alt="Qwen3-TTS Optional" height="22" />
@@ -32,11 +32,11 @@ https://github.com/user-attachments/assets/5d9ad657-2e46-4720-a43b-b8c1989c7a18
 
 **2. Same Raw Voice, Directed by Perenna (Zero Grafting)** -- exact same raw `am_onyx` voice (`--flow` preserves Onyx's ~86 Hz gravel untouched), transformed purely with moods (`urgent -> story -> grounded -> hushed`), continuous inline `[pitch: -0.3 -> -0.6 -> -1.1]` chest-voice drops, `[pause:]` beats, phoneme-space `==stress==`, and clean `f32le` mastering. Script: [`demo_dermaphoria.voice.md`](docs/examples/demo_dermaphoria.voice.md).
 
-https://github.com/user-attachments/assets/e6c2315d-d543-419a-acf2-3220ba0478f3
+https://github.com/user-attachments/assets/d0fb1fe6-3002-4d22-93da-84d457a790a2
 
-**3. Perenna Voice Lab: Invented Cast (`+` & `@~`) + Multi-Voice + Moods + `/IPA/`** -- two voices that do not exist in stock Kokoro (`0.7*am_onyx+0.3*am_michael@~0.25*af_heart` and `0.7*af_heart+0.3*af_aoede`), same-voice register drops on `"lulling"`, `"are you?"`, and `"Not anymore."`, inline `[lulling](/lˈʌlɪŋ/)`, and timed beats. Script: [`demo_multicast.voice.md`](docs/examples/demo_multicast.voice.md).
+**3. Perenna Voice Lab: Invented Cast (`+`, `@`, `@~`) + Multi-Voice + Moods + `/IPA/`** -- two voices that do not exist in stock Kokoro (`0.7*am_onyx+0.3*am_michael@~0.25*af_heart` and smoky low-alto `0.5*af_kore+0.5*af_nicole@0.55*af_heart`), same-voice register drops on `"lulling"`, `"are you?"`, and `"Not anymore."`, inline `[lulling](/lˈʌlɪŋ/)`, and timed beats. Script: [`demo_multicast.voice.md`](docs/examples/demo_multicast.voice.md).
 
-https://github.com/user-attachments/assets/e6dbfc5a-717d-4979-aae5-6d6fe80c7442
+https://github.com/user-attachments/assets/70b0fb74-fa2a-4ce7-8454-6d9b8d358cd9
 
 ```text
 $ perenna book.epub --preset novel
@@ -155,7 +155,7 @@ Three rules of thumb cover 95% of what you will ever build:
 
 ### 3. Multi-Threaded Speed, SHA-256 Cache & Live Watch
 
-- **Multi-threaded Kokoro synthesis (`--workers auto|N`):** Tiny renders and 1-paragraph `--watch` edits stay on `1` worker (zero extra startup or RAM). Batch renders (`>= 4` uncached CPU chunks, `>= 8` on `>= 4 GB` CUDA GPUs) fan out across a cross-OS `ThreadPoolExecutor` (`2..4` workers splitting real physical cores on Windows/Linux/Apple Silicon; `2` workers on CUDA), serializing `<1ms` phonemization while C++ ONNX Runtime runs GIL-free and stitching clips in strict document order for **deterministic output identical to single-worker renders**.
+- **Multi-threaded Kokoro synthesis (`--workers auto|N`) & low-RAM streaming:** Tiny renders and 1-paragraph `--watch` edits stay on `1` worker (zero extra startup or RAM). Batch renders (`>= 4` uncached CPU chunks; `>= 8` on CUDA GPUs with `>= 3.8 GB` live free VRAM) fan out across a cross-OS `ThreadPoolExecutor` (`2..4` physical-core CPU workers; `2` CUDA workers with slim cuDNN workspaces, disabled dynamic mem-pattern bloat, zero CUDA CPU busy-spinning, cached style/SLERP vectors, zero-copy pre-allocated `concat_smooth`, and chunk-streamed `ffmpeg` MP3 writes). Serialized `<1ms` phonemization and strict document-order assembly keep output deterministic and identical to single-worker renders.
 - **SHA-256 Chunk Cache (`v9`):** Every chunk (`<= 320` chars, split cleanly around `Dr.`, `e.g.`, `v1.0`, and mid-sentence `...`) hashes `(schema, engine, model, voice, speed, pitch, tone, mood, blend_moods, shift_pitch, raw, language, stress_terms, text)`. Fix one paragraph and `--watch` rebuilds the MP3 in ~1-2s; untouched re-packs finish in ~0.4s.
 - **Folders, Playlists & Lock Safety:** Watch entire directories (`perenna ./prep --recursive --watch`), export per-chapter MP3s plus an `.m3u` playlist (`--split`), and keep `--watch` running cleanly even if a Windows media player locks `notes.mp3` (atomic retry + clean fallback to `notes.latest.mp3`).
 

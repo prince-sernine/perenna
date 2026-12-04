@@ -126,7 +126,16 @@ def watch_and_render(
     def _run_one(doc_path: Path) -> None:
         with render_lock:
             try:
-                per_file_out = output_path if resolved.is_file() else output_path
+                per_file_out = (
+                    output_path
+                    if (
+                        resolved.is_file()
+                        or output_path is None
+                        or output_path.is_dir()
+                        or output_path.suffix == ""
+                    )
+                    else output_path.parent
+                )
                 stats = render_file(
                     doc_path,
                     config,

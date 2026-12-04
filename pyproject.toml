@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "perenna"
-version = "1.0.0"
+version = "1.0.1"
 description = "Local-first document-to-MP3 compiler with split-half prosody grafting, studio mastering, Persona Studio, and dual Kokoro/Qwen3-TTS engines."
 readme = "README.md"
 license-files = ["LICENSE"]

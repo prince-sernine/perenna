@@ -71,13 +71,17 @@ _ABBREV_ENDINGS = (
 _KNOWN_DIRECTIVE_KEYS = frozenset(
     {
         "voice",
+        "/voice",
         "tone",
+        "/tone",
         "style",
         "mood",
         "/mood",
         "speed",
+        "/speed",
         "rate",
         "pitch",
+        "/pitch",
         "engine",
         "pause",
         "reset",
@@ -86,6 +90,7 @@ _KNOWN_DIRECTIVE_KEYS = frozenset(
         "endskip",
     }
 )
+_IPA_ATOM_RE = re.compile(r"\[[^\[\]\n]+?\]\(\s*/[^/\n]+/\s*\)")
 
 
 @dataclass(slots=True)
@@ -190,6 +195,7 @@ def parse_document(doc: ExtractedDocument, config: RenderConfig) -> DocumentScri
                     tone=cue.tone,
                     mood=cue.mood,
                     speed=cue.speed,
+                    pitch=cue.pitch,
                     pause_before_ms=pending_pause_ms,
                     pause_after_ms=cadence.paragraph_pause_ms,
                     chapter_title=clean_chapter,
@@ -622,7 +628,7 @@ def _parse_comment_directive(inner: str) -> dict[str, str] | None:
     if not cleaned:
         return None
     low = cleaned.lower()
-    if low in ("skip", "/skip", "endskip", "reset", "/tone", "/voice", "/mood"):
+    if low in ("skip", "/skip", "endskip", "reset", "/tone", "/voice", "/mood", "/pitch", "/speed"):
         return {low: "true"}
 
     # Split on `|` or `;` or newlines
@@ -651,7 +657,18 @@ def _apply_directive(cue: _CueState, directive: dict[str, str], cfg: RenderConfi
     if "/mood" in directive:
         cue.mood = cfg.mood
         cue.explicit_mood_active = False
+    if "/pitch" in directive:
+        cue.pitch = 0.0
+    if "/speed" in directive:
+        cue.speed = cfg.speed
     if "voice" in directive:
+        # Every `<!-- voice: ... -->` starts a clean speaker beat so prior pitch/mood/speed/tone never leak
+        # across characters; explicit keys in this same directive apply right below.
+        cue.pitch = 0.0
+        cue.mood = cfg.mood
+        cue.explicit_mood_active = False
+        cue.speed = cfg.speed
+        cue.tone = cfg.tone
         val = directive["voice"]
         if val.lower() in ("default", "reset", "auto"):
             cue.voice = None
@@ -932,6 +949,10 @@ def _apply_inline_mood_cue(
                 new_tone = base_tone
                 explicit = False
                 continue
+            if low == "none":
+                new_mood = ""
+                explicit = True
+                continue
             prof = resolve_mood(tok)
             new_mood = prof.name if prof is not None else low
             continue
@@ -944,18 +965,24 @@ def _apply_inline_mood_cue(
             if val.lower() in ("reset", "default"):
                 new_mood = base_mood
                 explicit = False
+            elif val.lower() == "none":
+                new_mood = ""
+                explicit = True
             else:
                 prof = resolve_mood(val)
                 new_mood = prof.name if prof is not None else val.lower()
                 explicit = True
         elif key in ("speed", "rate"):
-            try:
-                spd = float(val.rstrip("xX"))
-                new_speed = max(0.5, min(2.0, spd))
-            except ValueError:
-                pass
-        elif key == "pitch":
             if val.lower() in ("reset", "default"):
+                new_speed = base_speed
+            else:
+                try:
+                    spd = float(val.rstrip("xX"))
+                    new_speed = max(0.5, min(2.0, spd))
+                except ValueError:
+                    pass
+        elif key == "pitch":
+            if val.lower() in ("reset", "default", "none"):
                 new_pitch = base_pitch
             else:
                 try:
@@ -963,7 +990,12 @@ def _apply_inline_mood_cue(
                 except ValueError:
                     pass
         elif key in ("tone", "style"):
-            new_tone = val
+            if val.lower() in ("reset", "default"):
+                new_tone = base_tone
+            elif val.lower() == "none":
+                new_tone = ""
+            else:
+                new_tone = val
 
     return new_mood, new_speed, new_pitch, new_tone, explicit
 
@@ -1067,21 +1099,47 @@ def _emit_text_segments(
         inline_pause_after,
         has_explicit_pause,
     ) in enumerate(runs):
-        stress_terms = tuple(
-            normalize_for_speech(
-                sanitize_text(m.group(1)),
-                overrides=pronounce_overrides,
-                enable_tech_defaults=normalize_tech,
-            )
-            for m in _STRESS_RE.finditer(part_raw)
-            if sanitize_text(m.group(1))
-        )
         plain = sanitize_text(_STRESS_RE.sub(r"\1", part_raw))
         plain = normalize_for_speech(
             plain,
             overrides=pronounce_overrides,
             enable_tech_defaults=normalize_tech,
         )
+        raw_stress_terms: list[str] = []
+        for m in _STRESS_RE.finditer(part_raw):
+            clean_inner = sanitize_text(m.group(1))
+            if not clean_inner:
+                continue
+            norm_inner = normalize_for_speech(
+                clean_inner,
+                overrides=pronounce_overrides,
+                enable_tech_defaults=normalize_tech,
+            )
+            if norm_inner and norm_inner in plain:
+                raw_stress_terms.append(norm_inner)
+                continue
+            # Context-sensitive normalizations (e.g. `==March 2==, 2026` -> `March second`) need trailing context.
+            tail_ctx_m = re.match(r"^\s*(?:[,.;:!?](?:\s+\d{4}\b)?|\s+(?:1[6-9]\d\d|20\d\d)\b)", part_raw[m.end() :])
+            if tail_ctx_m and tail_ctx_m.group(0).strip():
+                ctx_raw = sanitize_text(tail_ctx_m.group(0))
+                ctx_norm = normalize_for_speech(
+                    ctx_raw,
+                    overrides=pronounce_overrides,
+                    enable_tech_defaults=normalize_tech,
+                )
+                combo_norm = normalize_for_speech(
+                    f"{clean_inner}{ctx_raw}" if ctx_raw.startswith((",", ".", ";", ":", "!", "?")) else f"{clean_inner} {ctx_raw}",
+                    overrides=pronounce_overrides,
+                    enable_tech_defaults=normalize_tech,
+                )
+                if ctx_norm and combo_norm.endswith(ctx_norm):
+                    candidate = combo_norm[: -len(ctx_norm)].strip()
+                    if candidate and candidate in plain:
+                        raw_stress_terms.append(candidate)
+                        continue
+            if norm_inner:
+                raw_stress_terms.append(norm_inner)
+        stress_terms = tuple(raw_stress_terms)
         if not plain:
             carry_pause_before += inline_pause_after
             continue
@@ -1137,6 +1195,14 @@ def _emit_text_segments(
                 first_emitted = True
                 carry_pause_before = 0
 
+    # Preserve any trailing `[pause: Ns]` (e.g. after `[/mood]` or stacked `[pause:]` at paragraph end).
+    if carry_pause_before > 0 and segments:
+        if segments[-1].explicit_pause_after:
+            segments[-1].pause_after_ms += carry_pause_before
+        else:
+            segments[-1].pause_after_ms = carry_pause_before
+            segments[-1].explicit_pause_after = True
+
     return segments
 
 
@@ -1182,7 +1248,16 @@ def chunk_text(text: str, max_chars: int = 320) -> list[str]:
     if len(text) <= max_chars:
         return [text]
 
-    sentences = _split_sentences(text)
+    # Protect multi-word inline `[word here](/IPA/)` atoms so whitespace splitting never slices them apart.
+    ipa_atoms: list[str] = []
+
+    def _mask_ipa(match: re.Match[str]) -> str:
+        idx = len(ipa_atoms)
+        ipa_atoms.append(match.group(0))
+        return f"\uE020{idx}\uE021"
+
+    masked = _IPA_ATOM_RE.sub(_mask_ipa, text)
+    sentences = _split_sentences(masked)
     chunks: list[str] = []
     current = ""
 
@@ -1204,6 +1279,9 @@ def chunk_text(text: str, max_chars: int = 320) -> list[str]:
 
     if current:
         chunks.append(current)
+
+    if ipa_atoms:
+        chunks = [re.sub(r"\uE020(\d+)\uE021", lambda m: ipa_atoms[int(m.group(1))], ch) for ch in chunks]
     return chunks
 
 
@@ -1227,7 +1305,8 @@ def _split_sentences(text: str) -> list[str]:
             is_abbrev = low in _ABBREV_ENDINGS or (len(clean_tok) == 2 and clean_tok[0].isalpha())
             is_number_dot = bool(re.match(r"^\d+\.$", clean_tok))
             next_tok = tokens[idx + 1] if idx + 1 < len(tokens) else ""
-            is_mid_ellipsis = clean_tok.endswith("...") and bool(next_tok) and next_tok[0].islower()
+            next_lead = next_tok.lstrip('"\'\u201c\u2018([')
+            is_mid_ellipsis = clean_tok.endswith("...") and bool(next_lead) and next_lead[0].islower()
             if not is_abbrev and not is_number_dot and not is_mid_ellipsis:
                 sentences.append(" ".join(buf))
                 buf = []

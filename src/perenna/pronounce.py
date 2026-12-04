@@ -26,6 +26,11 @@ DEFAULT_TECH_PRONUNCIATIONS: dict[str, str] = {
     "NVMe": "N V M E",
     "Pub/Sub": "pub sub",
     "CI/CD": "C I C D",
+    "A/B": "[A B](/ˌeɪ bˈiː/)",
+    "I/O": "[I O](/ˌaɪ ˈoʊ/)",
+    "TCP/IP": "T C P I P",
+    "and/or": "and or",
+    "24/7": "twenty-four seven",
     "BigQuery": "big query",
     "CloudSQL": "cloud sequel",
     "Dataflow": "data flow",
@@ -51,14 +56,16 @@ _CURRENCY_PLAIN_RE = re.compile(
     r"(?<!\w)\$([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)\b"
 )
 _VERSION_RE = re.compile(r"(?<!\w)v(\d+\.\d+(?:\.\d+)?)\b")
-_ISO_DATE_RE = re.compile(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b")
 _YEAR_RANGE_RE = re.compile(r"(?<![.\d$#-])\b(19[0-9]\d|20[0-2]\d)\s*[-\u2013\u2014]\s*(19[0-9]\d|20[0-2]\d)\b(?![.\d-])")
 _DECADE_RE = re.compile(r"(?<![.\d$#-])\b(19|20)([0-9])0s\b")
 _YEAR_RE = re.compile(
     r"(?<![.\d$#-])\b(19[0-9]\d|20[0-2]\d)\b(?!\.\d)(?!-)(?!\s*(?:dollars?|milliseconds?|ms|mb|gb|tb|kb|hz|khz|mhz|ghz|px|em|rem|%|bytes?|items?|users?|lines?)\b)",
     re.IGNORECASE,
 )
-_MS_UNIT_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*ms\b")
+_MS_UNIT_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*ms\b", re.IGNORECASE)
+_DEC_SEC_UNIT_RE = re.compile(r"\b(\d+\.\d+)\s*s\b")
+_EXISTING_IPA_RE = re.compile(r"\[[^\[\]\n]+?\]\(\s*/[^/\n]+/\s*\)")
+_PARTIAL_IPA_RE = re.compile(r"(?<!\w)(?<!:)/([^/\n]+)/")
 _DECADE_WORDS: dict[str, str] = {
     "0": "hundreds",
     "1": "tens",
@@ -119,6 +126,16 @@ def load_global_pronunciations(cache_dir: Path | None = None) -> dict[str, str]:
     return merged
 
 
+def _expand_pronounce_value(term: str, value: str) -> str:
+    """Convert whole-value `/IPA/` or inline partial `/IPA/` fragments into `[term](/IPA/)` syntax."""
+    vs = value.strip()
+    if len(vs) >= 3 and vs.startswith("/") and vs.endswith("/") and vs.count("/") == 2:
+        return f"[{term}]({vs})"
+    if "/" in vs and "://" not in vs:
+        return _PARTIAL_IPA_RE.sub(lambda m: f"[{term}](/{m.group(1).strip()}/)", vs)
+    return vs
+
+
 def normalize_for_speech(
     text: str,
     *,
@@ -126,13 +143,22 @@ def normalize_for_speech(
     enable_tech_defaults: bool = True,
 ) -> str:
     """Expand awkward currency/version/unit notation and apply pronunciation overrides in a single pass."""
-    s = text
+    # Protect any already-written inline `[word](/IPA/)` spans so overrides never double-wrap them.
+    protected_ipa: list[str] = []
+
+    def _stash_ipa(match: re.Match[str]) -> str:
+        idx = len(protected_ipa)
+        protected_ipa.append(match.group(0))
+        return f"\uE010{idx}\uE011"
+
+    s = _EXISTING_IPA_RE.sub(_stash_ipa, text)
 
     if enable_tech_defaults:
         s = _CURRENCY_SCALE_RE.sub(_expand_currency_scale, s)
         s = _CURRENCY_PLAIN_RE.sub(lambda m: f"{m.group(1)} dollars", s)
         s = _VERSION_RE.sub(lambda m: f"version {m.group(1)}", s)
         s = _MS_UNIT_RE.sub(lambda m: f"{m.group(1)} milliseconds", s)
+        s = _DEC_SEC_UNIT_RE.sub(lambda m: f"{m.group(1)} seconds", s)
         s = _MONTH_DAY_UNAMBIG_RE.sub(_expand_month_day, s)
         s = _MONTH_DAY_STRICT_RE.sub(_expand_month_day, s)
         s = _DECADE_RE.sub(_expand_decade, s)
@@ -148,10 +174,7 @@ def normalize_for_speech(
         for k, v in overrides.items():
             if k and v:
                 ks = str(k).strip()
-                vs = str(v).strip()
-                # Allow exact IPA pronunciation overrides wrapped in `/.../` (e.g. `Margiela: /mɑːɹdʒˈɛlə/`).
-                if len(vs) >= 3 and vs.startswith("/") and vs.endswith("/"):
-                    vs = f"[{ks}]({vs})"
+                vs = _expand_pronounce_value(ks, str(v))
                 lexicon_by_lower[ks.lower()] = (ks, vs)
 
     if lexicon_by_lower:
@@ -163,6 +186,9 @@ def normalize_for_speech(
             re.IGNORECASE,
         )
         s = combined.sub(lambda m: lookup[m.group(0).lower()], s)
+
+    if protected_ipa:
+        s = re.sub(r"\uE010(\d+)\uE011", lambda m: protected_ipa[int(m.group(1))], s)
 
     return re.sub(r"\s+", " ", s).strip()
 

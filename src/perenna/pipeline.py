@@ -184,7 +184,12 @@ def render_file(
             section_buffers[section_idx][1].append(arr)
 
     try:
-        # Phase 0: Fail fast on invalid explicit CLI voice flags before any synthesis starts.
+        # Phase 0: Fail fast on invalid explicit CLI voice flags and frontmatter cast targets before synthesis starts.
+        default_check_eng = (
+            "kokoro"
+            if eff_cfg.engine == "qwen" and not eff_cfg.strict_engine and not active_pool.is_qwen_available()
+            else eff_cfg.engine
+        )
         for flag_label, flag_val in (
             ("--voice", eff_cfg.voice),
             ("--q-voice", eff_cfg.q_voice),
@@ -192,20 +197,53 @@ def render_file(
         ):
             if not flag_val:
                 continue
-            check_eng = (
-                "kokoro"
-                if eff_cfg.engine == "qwen" and not eff_cfg.strict_engine and not active_pool.is_qwen_available()
-                else eff_cfg.engine
-            )
             ok_v, bad_tok, sugg = validate_voice_spec(
                 flag_val,
-                engine=check_eng,
+                engine=default_check_eng,
                 custom_voices=custom_stems,
                 cast_names=cast_names,
                 persona_names=persona_names,
             )
             if not ok_v:
                 raise ValueError(_format_voice_error(f"Invalid {flag_label}", bad_tok, sugg))
+
+        if eff_cfg.cast:
+            script_engines: set[str] = {default_check_eng}
+            for seg in script.segments:
+                eng_s = seg.effective_engine(eff_cfg.engine)
+                if eng_s == "qwen" and not eff_cfg.strict_engine and not active_pool.is_qwen_available():
+                    eng_s = "kokoro"
+                script_engines.add(eng_s)
+            bad_cast_keys: list[str] = []
+            for alias, target in eff_cfg.cast.items():
+                ok_any = False
+                last_bad, last_sugg = target, []
+                for eng_cand in sorted(script_engines):
+                    ok_c, bad_c, sugg_c = validate_voice_spec(
+                        target,
+                        engine=eng_cand,
+                        custom_voices=custom_stems,
+                        cast_names=(),
+                        persona_names=persona_names,
+                    )
+                    if ok_c:
+                        ok_any = True
+                        break
+                    last_bad, last_sugg = bad_c, sugg_c
+                if not ok_any:
+                    if eff_cfg.strict_voices:
+                        raise ValueError(
+                            _format_voice_error(f"Invalid cast '{alias}'", last_bad, last_sugg)
+                        )
+                    hint = f" (did you mean: {', '.join(last_sugg)}?)" if last_sugg else ""
+                    _emit_notice(
+                        f"Note: frontmatter cast '{alias}: {target}' has unknown voice '{last_bad}'{hint}; "
+                        "falling back to default voice."
+                    )
+                    bad_cast_keys.append(alias)
+            if bad_cast_keys:
+                eff_cfg.cast = {k: v for k, v in eff_cfg.cast.items() if k not in bad_cast_keys}
+                cast_names = list(eff_cfg.cast.keys())
 
         # Phase 1: Resolve effective engine, voice, persona mood/speed, and cache key per segment.
         plan: list[tuple[int, object, str, str, str, float, object, str, str]] = []
@@ -445,8 +483,8 @@ def render_file(
                     )
                     for key, (idx, seg, voice, eff_mood, eff_speed, backend, ch_title) in kokoro_jobs.items()
                 }
-                for fut in concurrent.futures.as_completed(future_map):
-                    key, _idx, seg, voice, eff_mood, backend, ch_title = future_map[fut]
+                for fut in concurrent.futures.as_completed(list(future_map)):
+                    key, _idx, seg, voice, eff_mood, backend, ch_title = future_map.pop(fut)
                     clip, _single_compute = fut.result()
                     now_wall = time.perf_counter()
                     wall_delta = max(0.001, now_wall - last_wall)
@@ -498,7 +536,35 @@ def render_file(
                     for _k, (_i, seg, voice, eff_mood, eff_speed, _b, _ch) in sub
                 ]
                 t_b = time.perf_counter()
-                batch_res = qwen_backend.synthesize_batch(reqs)
+                try:
+                    batch_res = qwen_backend.synthesize_batch(reqs)
+                except Exception as exc:
+                    if not eff_cfg.strict_engine:
+                        if not qwen_fallback_warned:
+                            qwen_fallback_warned = True
+                            _emit_notice(
+                                f"Note: inline Qwen3-TTS batch failed ({exc}); falling back to Kokoro."
+                            )
+                        fb_backend = active_pool.get("kokoro")
+                        batch_res = [
+                            fb_backend.synthesize(
+                                SynthesisRequest(
+                                    text=seg.text,
+                                    voice=eff_cfg.resolve_voice("kokoro", seg.role, seg.voice_override),
+                                    speed=eff_speed,
+                                    pitch=seg.pitch,
+                                    tone=seg.tone,
+                                    mood=eff_mood,
+                                    blend_moods=eff_cfg.blend_moods,
+                                    shift_pitch=eff_cfg.shift_pitch,
+                                    language=eff_cfg.language,
+                                    stress_terms=seg.stress_terms,
+                                )
+                            )
+                            for _k, (_i, seg, _v, eff_mood, eff_speed, _b, _ch) in sub
+                        ]
+                    else:
+                        raise
                 batch_s = time.perf_counter() - t_b
                 per_item_s = batch_s / max(1, len(sub))
                 for (key, (_i, seg, voice, eff_mood, _spd, backend, ch_title)), res in zip(sub, batch_res):
@@ -623,6 +689,8 @@ def render_file(
             reporter.on_encoding()
 
         full_audio = concat_smooth(chunks_audio, sample_rate=sr) if chunks_audio else make_silence(250, sr)
+        chunks_audio.clear()
+        clips_by_key.clear()
         write_res = write_mp3(
             full_audio,
             target_mp3,
@@ -633,6 +701,7 @@ def render_file(
             chapters=chapters,
             master=eff_cfg.master,
         )
+        del full_audio
 
         split_tracks: list[Path] = []
         playlist_path: Path | None = None
@@ -641,10 +710,11 @@ def render_file(
             split_dir.mkdir(parents=True, exist_ok=True)
             playlist_entries: list[tuple[str, float, Path]] = []
             for track_num, sec_idx in enumerate(sorted(section_buffers.keys()), start=1):
-                sec_title, buf_list = section_buffers[sec_idx]
+                sec_title, buf_list = section_buffers.pop(sec_idx)
                 if not buf_list:
                     continue
                 sec_audio = concat_smooth(buf_list, sample_rate=sr)
+                buf_list.clear()
                 track_name = f"{track_num:02d}_{slugify_filename(sec_title)}.mp3"
                 track_res = write_mp3(
                     sec_audio,
@@ -655,6 +725,7 @@ def render_file(
                     album=script.title,
                     master=eff_cfg.master,
                 )
+                del sec_audio
                 split_tracks.append(track_res.output_path)
                 playlist_entries.append((sec_title, track_res.duration_seconds, track_res.output_path))
             if playlist_entries:

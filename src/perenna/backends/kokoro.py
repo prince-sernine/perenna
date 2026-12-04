@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import os
 import queue
 import re
@@ -107,6 +108,9 @@ class KokoroBackend:
         self._worker_pool: queue.Queue = queue.Queue()
         self._load_lock = threading.Lock()
         self._phonemize_lock = threading.Lock()
+        self._style_lock = threading.Lock()
+        self._style_cache: dict[tuple, np.ndarray] = {}
+        self._resolved_style_cache: OrderedDict[tuple, tuple[np.ndarray, str]] = OrderedDict()
         self._threads_per_worker: int = physical_cpu_cores()
         self.active_provider: str = ""
         self._register_axis: np.ndarray | None = None
@@ -152,7 +156,7 @@ class KokoroBackend:
     def _download(self, url: str, target: Path, label: str) -> None:
         self._emit(f"Downloading {label} into {target.parent} ...")
         tmp = target.with_name(f".{target.name}.{os.getpid()}.part")
-        req = urllib.request.Request(url, headers={"User-Agent": "perenna/1.0.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "perenna/1.0.1"})
         try:
             with urllib.request.urlopen(req, timeout=120) as resp, tmp.open("wb") as out:
                 total = int(resp.headers.get("Content-Length") or 0)
@@ -187,6 +191,43 @@ class KokoroBackend:
             return True
         return any(active_venv.glob("lib/python*/site-packages/nvidia"))
 
+    def _build_session_options(self, ort, *, threads: int, for_cuda: bool):
+        sess_options = ort.SessionOptions()
+        # Suppress verbose CUDA memcpy/ScatterND info noise while surfacing real errors.
+        sess_options.log_severity_level = 3
+        if hasattr(ort, "GraphOptimizationLevel"):
+            sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        # Disable mem-pattern planning across dynamic TTS lengths (1..510 phonemes) so ORT does not
+        # cache giant per-length memory plans (slashes GPU RSS ~89% and speeds CPU ~11%).
+        sess_options.enable_mem_pattern = False
+        # On CUDA sessions, keep CPU intra-op threads at 1 with spinning off to stop CPU busy-wait.
+        sess_options.intra_op_num_threads = 1 if for_cuda else max(1, int(threads))
+        sess_options.inter_op_num_threads = 1
+        if for_cuda and hasattr(sess_options, "add_session_config_entry"):
+            try:
+                sess_options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+                sess_options.add_session_config_entry("session.inter_op.allow_spinning", "0")
+            except Exception:
+                pass
+        return sess_options
+
+    @staticmethod
+    def _open_ort_session(ort, model_path: Path, sess_options, providers: list[str], provider_options: list[dict[str, str]]):
+        try:
+            return ort.InferenceSession(
+                str(model_path),
+                sess_options=sess_options,
+                providers=providers,
+                provider_options=provider_options,
+            )
+        except TypeError:
+            # Compatibility fallback for minimal test doubles / older wrappers without provider_options.
+            return ort.InferenceSession(
+                str(model_path),
+                sess_options=sess_options,
+                providers=providers,
+            )
+
     def _create_ort_session(self, model_path: Path, *, intra_op_threads: int | None = None):
         if self._device in ("auto", "gpu"):
             self._register_cuda_dlls()
@@ -203,23 +244,20 @@ class KokoroBackend:
 
         if hasattr(ort, "set_default_logger_severity"):
             ort.set_default_logger_severity(3)
-        sess_options = ort.SessionOptions()
-        # Suppress verbose CUDA memcpy/ScatterND info noise while surfacing real errors.
-        sess_options.log_severity_level = 3
-        if hasattr(ort, "GraphOptimizationLevel"):
-            sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        # Pin CPU intra-op threads cleanly (split across physical cores when running parallel workers).
         threads = max(1, int(intra_op_threads)) if intra_op_threads else physical_cpu_cores()
-        sess_options.intra_op_num_threads = threads
-        sess_options.inter_op_num_threads = 1
         available = list(ort.get_available_providers())
+        cpu_opts = {"arena_extend_strategy": "kSameAsRequested"}
+        cuda_opts = {
+            "arena_extend_strategy": "kSameAsRequested",
+            "cudnn_conv_algo_search": "HEURISTIC",
+            "cudnn_conv_use_max_workspace": "0",
+            "cudnn_conv1d_pad_to_nc1d": "1",
+            "do_copy_in_default_stream": "1",
+        }
 
         if self._device == "cpu":
-            sess = ort.InferenceSession(
-                str(model_path),
-                sess_options=sess_options,
-                providers=["CPUExecutionProvider"],
-            )
+            sess_options = self._build_session_options(ort, threads=threads, for_cuda=False)
+            sess = self._open_ort_session(ort, model_path, sess_options, ["CPUExecutionProvider"], [cpu_opts])
             self.active_provider = "CPUExecutionProvider"
             return sess
 
@@ -229,10 +267,13 @@ class KokoroBackend:
                     "Kokoro GPU requested (--gpu), but CUDAExecutionProvider is not installed. "
                     "Run `perenna setup gpu` to install onnxruntime-gpu."
                 )
-            sess = ort.InferenceSession(
-                str(model_path),
-                sess_options=sess_options,
-                providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+            sess_options = self._build_session_options(ort, threads=threads, for_cuda=True)
+            sess = self._open_ort_session(
+                ort,
+                model_path,
+                sess_options,
+                ["CUDAExecutionProvider", "CPUExecutionProvider"],
+                [cuda_opts, cpu_opts],
             )
             active = list(sess.get_providers())
             if "CUDAExecutionProvider" not in active:
@@ -247,26 +288,23 @@ class KokoroBackend:
         # Auto mode: use CUDA GPU cleanly if present and working, else silent CPU fallback.
         if "CUDAExecutionProvider" in available:
             try:
-                sess = ort.InferenceSession(
-                    str(model_path),
-                    sess_options=sess_options,
-                    providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+                sess_options = self._build_session_options(ort, threads=threads, for_cuda=True)
+                sess = self._open_ort_session(
+                    ort,
+                    model_path,
+                    sess_options,
+                    ["CUDAExecutionProvider", "CPUExecutionProvider"],
+                    [cuda_opts, cpu_opts],
                 )
                 active = list(sess.get_providers())
-                self.active_provider = (
-                    "CUDAExecutionProvider"
-                    if "CUDAExecutionProvider" in active
-                    else "CPUExecutionProvider"
-                )
-                return sess
+                if "CUDAExecutionProvider" in active:
+                    self.active_provider = "CUDAExecutionProvider"
+                    return sess
             except Exception:
                 pass
 
-        sess = ort.InferenceSession(
-            str(model_path),
-            sess_options=sess_options,
-            providers=["CPUExecutionProvider"],
-        )
+        sess_options = self._build_session_options(ort, threads=threads, for_cuda=False)
+        sess = self._open_ort_session(ort, model_path, sess_options, ["CPUExecutionProvider"], [cpu_opts])
         self.active_provider = "CPUExecutionProvider"
         return sess
 
@@ -309,9 +347,13 @@ class KokoroBackend:
 
         if will_use_cuda:
             gpu = detect_nvidia_gpu()
-            # Keep 1 CUDA worker on small files (<8 uncached chunks) to avoid double VRAM load;
-            # spin up 2 workers on larger batches where concurrent queue feed boosts throughput.
-            return 2 if (uncached_count >= 8 and gpu is not None and gpu.vram_mib >= 4000) else 1
+            if uncached_count < 8 or gpu is None or gpu.vram_mib < 4000:
+                return 1
+            # Gate 2 CUDA workers on live free VRAM when reported so heavy desktop/browser GPU usage
+            # stays cleanly at 1w (~3.1 GB VRAM / ~890 MB RAM) instead of spilling into WDDM shared RAM.
+            if gpu.free_vram_mib > 0 and gpu.free_vram_mib < 3800:
+                return 1
+            return 2
 
         cores = physical_cpu_cores()
         return min(4, max(1, cores // 2))
@@ -328,11 +370,10 @@ class KokoroBackend:
             model_path, voices_path = self.ensure_weights()
             cores = physical_cpu_cores()
             threads = max(1, cores // desired)
-            if not self._workers:
-                self._threads_per_worker = threads
+            self._threads_per_worker = threads
 
             while len(self._workers) < desired:
-                sess = self._create_ort_session(model_path, intra_op_threads=self._threads_per_worker)
+                sess = self._create_ort_session(model_path, intra_op_threads=threads)
                 instance = Kokoro.from_session(sess, str(voices_path))
                 self._workers.append(instance)
                 self._worker_pool.put(instance)
@@ -451,20 +492,50 @@ class KokoroBackend:
         return SynthesisResult(audio=arr, sample_rate=int(sr))
 
     def _load_style_vector(self, kokoro, name: str) -> np.ndarray:
-        """Load a `(510, 1, 256)` float32 style tensor from stock pack or safe custom voice file."""
+        """Load a `(510, 1, 256)` float32 style tensor from stock pack or safe custom voice file (cached)."""
         clean = name.strip()
-        # Check custom voicepack folder first (or direct existing file path).
+        # Check custom voicepack folder first (or direct existing file path), keyed by path+mtime for --watch safety.
+        custom_path: Path | None = None
         direct = Path(clean)
         if direct.suffix.lower() in (".npy", ".npz", ".pt") and direct.exists():
-            return load_custom_voice_tensor(direct)
+            custom_path = direct
+        else:
+            custom_dir = self.custom_voices_dir
+            for ext in (".npy", ".npz", ".pt"):
+                cand = custom_dir / f"{clean}{ext}"
+                if cand.exists():
+                    custom_path = cand
+                    break
 
-        custom_dir = self.custom_voices_dir
-        for ext in (".npy", ".npz", ".pt"):
-            cand = custom_dir / f"{clean}{ext}"
-            if cand.exists():
-                return load_custom_voice_tensor(cand)
+        if custom_path is not None:
+            try:
+                mtime_ns = custom_path.stat().st_mtime_ns
+            except OSError:
+                mtime_ns = 0
+            cache_key = ("custom", str(custom_path.resolve()), mtime_ns)
+            with self._style_lock:
+                cached = self._style_cache.get(cache_key)
+            if cached is not None:
+                return cached
+            arr = load_custom_voice_tensor(custom_path)
+            arr.setflags(write=False)
+            with self._style_lock:
+                self._style_cache[cache_key] = arr
+            return arr
 
-        return np.asarray(kokoro.get_voice_style(clean), dtype=np.float32).copy()
+        # Include id(kokoro.voices) when available so unit tests swapping fake kokoro objects never cross-hit.
+        voices_token = id(getattr(kokoro, "voices", kokoro))
+        cache_key = ("stock", voices_token, clean)
+        with self._style_lock:
+            cached = self._style_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        arr = np.asarray(kokoro.get_voice_style(clean), dtype=np.float32).copy()
+        arr.setflags(write=False)
+        with self._style_lock:
+            self._style_cache[cache_key] = arr
+        return arr
 
     def _get_register_axis(self, kokoro) -> np.ndarray | None:
         """Compute the per-row unit pitch-register axis in `[128:]` prosody space from loaded voices.
@@ -543,6 +614,7 @@ class KokoroBackend:
     ):
         """Resolve stock/custom voices, `+` timbre blends, `@` register-locked grafts, `@~` pitch-shift grafts, and inline `pitch`."""
         spec = voice_spec.strip()
+        mood_name = mood_profile.name if mood_profile is not None else ""
         has_pitch_shift_op = "@~" in spec
         has_reglock_op = "@=" in spec
         has_graft = "@" in spec
@@ -554,6 +626,34 @@ class KokoroBackend:
             and mood_profile.name != "neutral"
             and mood_profile.kokoro_blend_weight > 0.0
         )
+        # Skip cache when spec references a live custom voice file so on-disk updates during --watch take effect.
+        is_simple_stock = not has_graft and not has_blend and not self._is_custom_voice(spec)
+        if is_simple_stock and not has_pitch_nudge and not has_mood:
+            return spec, _infer_kokoro_lang(spec)
+
+        can_cache_resolved = not any(
+            self._is_custom_voice(tok)
+            for side in spec.replace("@~", "@").replace("@=", "@").split("@")
+            for part in side.split("+")
+            for tok in [part.split("*", 1)[-1].strip()]
+            if tok
+        )
+        voices_token = id(getattr(kokoro, "voices", kokoro))
+        resolved_key = (
+            voices_token,
+            spec,
+            mood_name if has_mood else "",
+            bool(blend_moods),
+            bool(shift_pitch),
+            round(float(pitch), 4) if has_pitch_nudge else 0.0,
+        )
+        if can_cache_resolved:
+            with self._style_lock:
+                hit = self._resolved_style_cache.get(resolved_key)
+                if hit is not None:
+                    self._resolved_style_cache.move_to_end(resolved_key)
+                    return hit
+
         # Register-Locked is ON by default so OG pitch stays intact; `@~` or `--shift-pitch` unlocks pitch discovery.
         register_locked = (not shift_pitch and not has_pitch_shift_op) or has_reglock_op
         need_reg_axis = register_locked or has_pitch_nudge or (has_mood and not shift_pitch)
@@ -579,15 +679,6 @@ class KokoroBackend:
         else:
             lead_name = spec
             lang = _infer_kokoro_lang(spec)
-            # Only load tensor early if custom voice, inline pitch nudge, or mood blending is active.
-            is_custom = self._is_custom_voice(spec)
-            if not is_custom and not has_pitch_nudge and not (
-                blend_moods
-                and mood_profile is not None
-                and mood_profile.name != "neutral"
-                and mood_profile.kokoro_blend_weight > 0.0
-            ):
-                return spec, lang
             style_vec = self._load_style_vector(kokoro, spec)
 
         # Apply prosody-first SLERP mood shaping: lock [:128] speaker timbre at 100%, shift only [128:] prosody.
@@ -654,7 +745,17 @@ class KokoroBackend:
             s_norm = np.linalg.norm(shifted, axis=-1, keepdims=True)
             style_vec[..., KOKORO_TIMBRE_DIM:] = (shifted / np.maximum(s_norm, 1e-9) * p_norm).astype(np.float32)
 
-        return style_vec.astype(np.float32), lang
+        out_vec = style_vec.astype(np.float32, copy=False)
+        if can_cache_resolved:
+            cached_vec = out_vec.copy()
+            cached_vec.setflags(write=False)
+            with self._style_lock:
+                self._resolved_style_cache[resolved_key] = (cached_vec, lang)
+                self._resolved_style_cache.move_to_end(resolved_key)
+                while len(self._resolved_style_cache) > 64:
+                    self._resolved_style_cache.popitem(last=False)
+            return cached_vec, lang
+        return out_vec, lang
 
     def _is_custom_voice(self, name: str) -> bool:
         p = Path(name)
@@ -715,6 +816,14 @@ class KokoroBackend:
 
     def close(self) -> None:
         with self._load_lock:
+            for worker in self._workers:
+                voices_obj = getattr(worker, "voices", None)
+                close_fn = getattr(voices_obj, "close", None)
+                if callable(close_fn):
+                    try:
+                        close_fn()
+                    except Exception:
+                        pass
             self._kokoro = None
             self._register_axis = None
             self._register_axis_computed = False
@@ -724,6 +833,9 @@ class KokoroBackend:
                     self._worker_pool.get_nowait()
                 except queue.Empty:
                     break
+        with self._style_lock:
+            self._style_cache.clear()
+            self._resolved_style_cache.clear()
 
     def _emit(self, message: str) -> None:
         if self._on_status:
@@ -882,15 +994,40 @@ def _apply_ipa_stress(phonemes: str) -> str:
     return " ".join(out)
 
 
+def _normalize_raw_ipa(ipa: str) -> str:
+    """Normalize common ASCII lookalikes inside raw `/IPA/` overrides to Kokoro's exact phoneme vocab."""
+    # Kokoro's vocab contains IPA U+0261 (`ɡ`) rather than ASCII `g` (which tokenizer silently drops).
+    return ipa.strip().replace("g", "\u0261")
+
+
+def _join_phoneme_parts(parts: list[str]) -> str:
+    """Join phoneme fragments cleanly without inserting a stray space before trailing punctuation."""
+    joined = ""
+    for piece in parts:
+        p = piece.strip()
+        if not p:
+            continue
+        if not joined:
+            joined = p
+        elif p[0] in ",.;:!?)]}" or joined[-1] in "([{":
+            joined += p
+        else:
+            joined += " " + p
+    return joined
+
+
 def _phonemize_segment_with_ipa(
     tokenizer,
     segment: str,
     lang: str,
+    *,
+    apply_stress: bool = False,
 ) -> str:
     """Phonemize one text segment while splicing inline `[word](/IPA/)` overrides verbatim."""
     if not _INLINE_IPA_RE.search(segment):
         prepared = _prepare_text_for_phonemizer(segment)
-        return tokenizer.phonemize(prepared, lang=lang) if prepared.strip() else ""
+        ph = tokenizer.phonemize(prepared, lang=lang) if prepared.strip() else ""
+        return _apply_ipa_stress(ph) if (apply_stress and ph) else ph
 
     parts: list[str] = []
     pos = 0
@@ -899,17 +1036,28 @@ def _phonemize_segment_with_ipa(
         if before.strip():
             ph = tokenizer.phonemize(_prepare_text_for_phonemizer(before), lang=lang).strip()
             if ph:
-                parts.append(ph)
-        ipa = match.group(2).strip()
+                parts.append(_apply_ipa_stress(ph) if apply_stress else ph)
+        # Keep explicit user `/IPA/` overrides untouched by automatic stress mutation.
+        ipa = _normalize_raw_ipa(match.group(2))
         if ipa:
             parts.append(ipa)
         pos = match.end()
     tail = segment[pos:]
     if tail.strip():
-        ph = tokenizer.phonemize(_prepare_text_for_phonemizer(tail), lang=lang).strip()
-        if ph:
-            parts.append(ph)
-    return " ".join(parts)
+        # Preserve leading punctuation immediately following `[word](/IPA/)` (e.g. `, please.`).
+        lead_punct_m = re.match(r"^([,.;:!?]+)(.*)$", tail.lstrip())
+        if lead_punct_m:
+            punct, rest = lead_punct_m.group(1), lead_punct_m.group(2).strip()
+            parts.append(punct)
+            if rest:
+                ph = tokenizer.phonemize(_prepare_text_for_phonemizer(rest), lang=lang).strip()
+                if ph:
+                    parts.append(_apply_ipa_stress(ph) if apply_stress else ph)
+        else:
+            ph = tokenizer.phonemize(_prepare_text_for_phonemizer(tail), lang=lang).strip()
+            if ph:
+                parts.append(_apply_ipa_stress(ph) if apply_stress else ph)
+    return _join_phoneme_parts(parts)
 
 
 def _phonemize_text(
@@ -931,13 +1079,10 @@ def _phonemize_text(
     for frag, is_stressed in spans:
         if not frag.strip():
             continue
-        ph = _phonemize_segment_with_ipa(tokenizer, frag, lang).strip()
-        if not ph:
-            continue
-        if is_stressed:
-            ph = _apply_ipa_stress(ph)
-        pieces.append(ph)
-    return " ".join(pieces)
+        ph = _phonemize_segment_with_ipa(tokenizer, frag, lang, apply_stress=is_stressed).strip()
+        if ph:
+            pieces.append(ph)
+    return _join_phoneme_parts(pieces)
 
 
 def _kokoro_create_no_double_trim(kokoro, text_or_phonemes: str, **kwargs):

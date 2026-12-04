@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -149,7 +150,7 @@ def concat_smooth(
     *,
     crossfade_ms: int = 5,
 ) -> np.ndarray:
-    """Concatenate audio buffers with a subtle 5ms overlap-add whenever two active clips abut directly."""
+    """Concatenate audio buffers into one pre-allocated array with 5ms overlap-add on abutting clips."""
     non_empty = [np.asarray(p, dtype=np.float32).reshape(-1) for p in parts if p is not None and p.size > 0]
     if not non_empty:
         return np.zeros(0, dtype=np.float32)
@@ -158,28 +159,54 @@ def concat_smooth(
 
     xfade = max(0, int(round(sample_rate * crossfade_ms / 1000.0)))
     if xfade <= 1:
-        return np.concatenate(non_empty).astype(np.float32)
+        total = sum(p.size for p in non_empty)
+        out = np.empty(total, dtype=np.float32)
+        pos = 0
+        for p in non_empty:
+            out[pos : pos + p.size] = p
+            pos += p.size
+        return out
 
-    out_chunks: list[np.ndarray] = [non_empty[0].copy()]
-    ramp_up = np.linspace(0.0, 1.0, xfade, dtype=np.float32)
-    ramp_dn = 1.0 - ramp_up
-
-    for nxt in non_empty[1:]:
-        prev = out_chunks[-1]
-        # Only crossfade when both sides carry non-silent signal at the boundary.
-        if (
-            prev.size >= xfade * 2
+    # Pre-detect which boundaries actually crossfade so we allocate the exact final buffer once.
+    xfade_flags: list[bool] = [False] * len(non_empty)
+    total = non_empty[0].size
+    prev_len = non_empty[0].size
+    for i in range(1, len(non_empty)):
+        prev = non_empty[i - 1]
+        nxt = non_empty[i]
+        can_xfade = (
+            prev_len >= xfade * 2
             and nxt.size >= xfade * 2
             and float(np.max(np.abs(prev[-xfade:]))) > 1e-4
             and float(np.max(np.abs(nxt[:xfade]))) > 1e-4
-        ):
-            blended = prev[-xfade:] * ramp_dn + nxt[:xfade] * ramp_up
-            out_chunks[-1] = prev[:-xfade]
-            out_chunks.append(blended)
-            out_chunks.append(nxt[xfade:].copy())
+        )
+        xfade_flags[i] = can_xfade
+        if can_xfade:
+            total += nxt.size - xfade
+            prev_len = nxt.size - xfade
         else:
-            out_chunks.append(nxt.copy())
-    return np.concatenate(out_chunks).astype(np.float32)
+            total += nxt.size
+            prev_len = nxt.size
+
+    out = np.empty(total, dtype=np.float32)
+    first = non_empty[0]
+    out[: first.size] = first
+    cursor = first.size
+
+    ramp_up = np.linspace(0.0, 1.0, xfade, dtype=np.float32)
+    ramp_dn = np.float32(1.0) - ramp_up
+
+    for i in range(1, len(non_empty)):
+        nxt = non_empty[i]
+        if xfade_flags[i]:
+            out[cursor - xfade : cursor] = out[cursor - xfade : cursor] * ramp_dn + nxt[:xfade] * ramp_up
+            tail_len = nxt.size - xfade
+            out[cursor : cursor + tail_len] = nxt[xfade:]
+            cursor += tail_len
+        else:
+            out[cursor : cursor + nxt.size] = nxt
+            cursor += nxt.size
+    return out
 
 
 def make_chime(sample_rate: int = DEFAULT_SAMPLE_RATE) -> np.ndarray:
@@ -231,10 +258,9 @@ def write_mp3(
     target_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = target_path.with_name(f".{target_path.name}.{os.getpid()}.tmp")
 
-    pcm = np.clip(np.asarray(audio, dtype=np.float32).reshape(-1), -1.0, 1.0)
+    pcm = np.asarray(audio, dtype=np.float32).reshape(-1)
     if pcm.size == 0:
         pcm = make_silence(250, sample_rate=sample_rate)
-    pcm_f32 = pcm.astype("<f4", copy=False)
 
     ffmpeg_exe = resolve_ffmpeg()
     cmd = [
@@ -265,10 +291,45 @@ def write_mp3(
             str(tmp_path),
         ]
     )
-    proc = subprocess.run(cmd, input=pcm_f32.tobytes(), capture_output=True)
+    # Stream 1 MB float32 chunks into ffmpeg stdin instead of duplicating the entire track via .tobytes().
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    stderr_chunks: list[bytes] = []
+
+    def _drain_stderr() -> None:
+        assert proc.stderr is not None
+        try:
+            stderr_chunks.append(proc.stderr.read())
+        except Exception:
+            pass
+
+    err_thread = threading.Thread(target=_drain_stderr, daemon=True)
+    err_thread.start()
+    chunk_samples = 262_144  # 1 MiB of float32 PCM per write
+    try:
+        assert proc.stdin is not None
+        for offset in range(0, pcm.size, chunk_samples):
+            block = np.clip(pcm[offset : offset + chunk_samples], -1.0, 1.0).astype("<f4", copy=False)
+            try:
+                proc.stdin.write(block.tobytes())
+            except BrokenPipeError:
+                break
+        try:
+            proc.stdin.close()
+        except BrokenPipeError:
+            pass
+        proc.wait()
+        err_thread.join(timeout=5.0)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        tmp_path.unlink(missing_ok=True)
+        raise
+
     if proc.returncode != 0:
         tmp_path.unlink(missing_ok=True)
-        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        err = b"".join(stderr_chunks).decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"ffmpeg MP3 encoding failed: {err}")
 
     duration_seconds = pcm.size / float(sample_rate)
