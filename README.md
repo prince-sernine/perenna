@@ -11,6 +11,7 @@
   <img src="https://img.shields.io/badge/v1.0.1-First%20Mask-0B1119?style=flat-square&labelColor=131C26&color=D9B675" alt="v1.0.1 First Mask" height="22" />
   <img src="https://img.shields.io/badge/Python-3.11%2B-0B1119?style=flat-square&labelColor=131C26&color=86F65C&logo=python&logoColor=86F65C" alt="Python 3.11+" height="22" />
   <img src="https://img.shields.io/badge/Kokoro--82M-ONNX%20CPU%20%2F%20CUDA-0B1119?style=flat-square&labelColor=131C26&color=8DBCF6&logo=onnx&logoColor=8DBCF6" alt="Kokoro-82M ONNX" height="22" />
+  <a href="#hardware-benchmarks--guardrails"><img src="https://img.shields.io/badge/CUDA-12.4x%20RT%20%7C%20~1%20GB%20RAM-0B1119?style=flat-square&labelColor=131C26&color=4CE08A" alt="CUDA 12.4x RT | ~1 GB RAM" height="22" /></a>
   <img src="https://img.shields.io/badge/Qwen3--TTS-0.6B%20Optional-0B1119?style=flat-square&labelColor=131C26&color=E8BA6F&logo=nvidia&logoColor=E8BA6F" alt="Qwen3-TTS Optional" height="22" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Source--Available-0B1119?style=flat-square&labelColor=131C26&color=5897E8" alt="Source-Available License" height="22" /></a>
 </p>
@@ -40,8 +41,8 @@ https://github.com/user-attachments/assets/70b0fb74-fa2a-4ce7-8454-6d9b8d358cd9
 
 ```text
 $ perenna book.epub --preset novel
-Perenna ━━━━━━━━━━━━━━━━░░░░░░ 18/25 [ 72%] | 8.1x CUDA | 6 cached | ETA 3s | Chapter 3: The Relay
-Done -> book.mp3 (41m 18s, 14 chapters, 6/25 cached, 5.1s)
+Perenna ━━━━━━━━━━━━━━━━░░░░░░ 180/250 [ 72%] | 12.4x CUDA | 60 cached | ETA 56s | Chapter 10: The Relay
+Done -> book.mp3 (41m 18s, 14 chapters, 60/250 cached, 2m 38s)
 ```
 
 ---
@@ -62,7 +63,7 @@ perenna setup kokoro    # download Kokoro-82M (~337 MB, runs on any CPU; --refre
 perenna notes.md        # renders mastered, chaptered notes.mp3 right beside it
 ```
 
-Running an NVIDIA GPU? Unlock ~4.6x faster Kokoro renders over CPU (8.09x RT on a GTX 1060) or add optional Qwen3-TTS prompt direction:
+Running an NVIDIA GPU? Unlock ~7x faster Kokoro renders over CPU (12.4x RT steady-state in ~1 GB RAM on a 6 GB GTX 1060) or add optional Qwen3-TTS prompt direction:
 
 ```bash
 perenna setup gpu       # guarded onnxruntime-gpu install (auto-restores CPU ORT on failure)
@@ -98,7 +99,7 @@ Perenna does not force two different model families into one watered-down workfl
   - **Bend pitch to invent brand-new voices (`@~` or `--shift-pitch`):** Want to step outside Kokoro's 28 stock voices? Use `@~` per voice (`0.7*am_onyx+0.3*am_michael@~0.25*af_heart`, `af_bella@~0.3*af_nicole`) or pass `--shift-pitch` (`shift_pitch: true` in frontmatter). Unlocking the pitch axis runs full 128-D SLERP so vocal tract `[:128]` and donor register `[128:]` cross-pollinate into genuinely new synthetic voices -- and subsequent calm/deep moods stay locked to that invented voice's pitch so it never drifts into a different speaker mid-scene.
   - **Continuous inline `[pitch:]` register steering (`[-2.0, +2.0]`):** Drop a narrator's chest voice down mid-paragraph (`[mood: hushed | pitch: -1.1]`) or pull a subtle lower cadence on a punchline (`[pitch: -0.35]`) without touching DSP pitch-shifters or breaking speaker identity. Perenna nudges `[128:]` along the fitted `log(F0)` axis while preserving exact vector norm and `[:128]` timbre (and maps to natural-language register cues on Qwen3-TTS).
   - **Reshape top-tier voices without altering timbre:** Grade `A` / `A-` / `B-` voices (`af_heart`, `af_bella`, `bf_emma`) do not need rescue. Project `bf_emma`'s dry studio poise, `am_fenrir`'s grounded weight, or `af_nicole`'s late-night hush onto `af_heart` without altering Heart's `[:128]` vocal tract.
-- **Qwen3-TTS 0.6B -> Optional Freeform Prompt & Multilingual Direction:** Kokoro handles moods, inline `[mood:]` pivots, phoneme stress, and prosody grafts at ~8x realtime on GPU. Reach for optional Qwen3-TTS when you want freeform English prompt direction (`<!-- tone: "dry, slightly amused, slower on the punchline" -->`) or non-English lines (Chinese, Japanese, Korean) on select passages.
+- **Qwen3-TTS 0.6B -> Optional Freeform Prompt & Multilingual Direction:** Kokoro handles moods, inline `[mood:]` pivots, phoneme stress, and prosody grafts at ~12x realtime on GPU. Reach for optional Qwen3-TTS when you want freeform English prompt direction (`<!-- tone: "dry, slightly amused, slower on the punchline" -->`) or non-English lines (Chinese, Japanese, Korean) on select passages.
 
 #### Interactive Persona Studio (`perenna persona`)
 
@@ -208,26 +209,26 @@ Single-voice `--preset novel` already cleans EPUBs and contrasts quoted dialogue
 ## Hardware, Benchmarks & Guardrails
 
 <div align="center">
-  <img src="docs/img/benchmarks.svg" alt="Kokoro Throughput Benchmark: Perenna GPU 8.09x RT, Perenna CPU auto 2w 1.77x RT, Perenna CPU 1w tuned 1.41x RT, Stock Kokoro wrappers 1.27x RT, Qwen3-TTS GPU 0.15x RT" width="900" />
+  <img src="docs/img/benchmarks.svg" alt="Kokoro Throughput and Memory Benchmark: Perenna v1.0.1 GPU 12.36x RT at ~1 GB RAM, Perenna CPU auto 2w 1.75x RT, Perenna CPU 1w tuned 1.58x RT, Stock Kokoro wrappers 1.48x RT, Qwen3-TTS GPU 0.15x RT" width="900" />
 </div>
 
-Stock Kokoro wrappers typically leave ONNX Runtime unpinned on CPU (`1.27x` RT). Even locked to one worker, physical-core pinning and `ORT_ENABLE_ALL` push Perenna to **`1.41x` RT (`+11%` throughput, `-27%` cold load)**. With auto multi-threading, a 4-core laptop hits **`1.77x` RT (`+39%` over stock)**, scaling up to 4 workers on 8+ core desktops and Apple Silicon. Add an optional CUDA GPU and an aging 6 GB GTX 1060 clears **`8.09x` RT (`6.4x` faster than stock CPU)** - all at full `fp32` fidelity with `--flow` SLERP grafting and studio mastering turned on.
+Stock Kokoro wrappers typically leave ONNX Runtime unpinned on CPU (`1.48x` RT on long passages, `1.27x` RT on shorter clips). Even locked to one worker, physical-core pinning, `ORT_ENABLE_ALL`, and disabling dynamic `mem_pattern` bloat push Perenna to **`1.58x` RT** on CPU; with auto multi-threading, a 4-core laptop hits **`1.75x` RT** (scaling up to 4 workers on 8+ core desktops and Apple Silicon). Add an optional CUDA GPU and an aging 6 GB GTX 1060 clears **`12.36x` RT steady-state** on 2-minute batches (**`13.09x` RT** on 5-minute batches; **`~9-11x` RT cold-to-MP3** including startup and `f32le` mastering; `8.4x` faster than stock CPU) while `v1.0.1` slim ORT CUDA tuning (`kSameAsRequested`, `HEURISTIC` cuDNN, zero busy-spinning, `3.8 GB` live free-VRAM 2-worker gate) cuts Peak Working Set **`-88.5%` (`8.9 GB -> ~1.0 GB` RAM)** and **`-71%` CPU overhead** with zero WDDM shared-RAM spill, all at full `fp32` fidelity with `--flow` SLERP grafting and studio mastering on.
 
-Measured on **Intel Core i5-8300H (4C/8T)** + **NVIDIA GTX 1060 6 GB (Pascal `sm_61`)** across a 60-second spoken benchmark:
+Measured apples-to-apples on **Intel Core i5-8300H (4C/8T)** + **NVIDIA GTX 1060 6 GB (Pascal `sm_61`)** across a 2-minute (`126s`, 10-chunk) steady-state benchmark (`v1.0.1`):
 
-| Backend / Mode | Steady-State Speed | 40-Min Doc (Cold) | 1-Para Edit (`--watch`) | Install |
+| Backend / Mode | Steady-State Speed | 40-Min Doc (Steady) | 1-Para Edit (`--watch`) | Install |
 | --- | --- | --- | --- | --- |
-| **Perenna GPU (auto 2w)** | **8.09x RT** (`6.62x` at 1w) | **~4.9 min** | ~1-2s | Optional (`perenna setup gpu`) |
-| **Perenna CPU (auto 2w x 2t)** | **1.77x RT** (`+39%` vs stock) | **~22.6 min** | ~2-4s | **Default (100% CPU)** |
-| **Perenna CPU (1w tuned)** | **1.41x RT** (`+11%`, `-27%` load) | ~28.4 min | ~2-4s | `--workers 1` |
-| **Stock Kokoro wrappers (CPU)** | 1.27x RT | ~31.5 min | ~2-4s | Unpinned ORT baseline |
+| **Perenna GPU (auto 2w)** | **12.36x RT** (`8.15x` 1w; `13.09x` on 5m) | **~3.2 min** (~3.7m cold) | ~1-2s | Optional (`perenna setup gpu`) |
+| **Perenna CPU (auto 2w x 2t)** | **1.75x RT** (`+18%` to `+39%` vs stock) | **~22.9 min** | ~2-4s | **Default (100% CPU)** |
+| **Perenna CPU (1w tuned)** | **1.58x RT** (pinned + `mem_pattern` off) | ~25.3 min | ~2-4s | `--workers 1` |
+| **Stock Kokoro wrappers (CPU)** | 1.48x RT (`1.27x` on short clips) | ~27.0 min | ~2-4s | Unpinned ORT baseline |
 | **Qwen3-TTS 0.6B GPU** (Pascal fp32) | 0.15x RT | ~4.4 hrs | ~12-18s (warm worker) | Optional (`perenna setup qwen`) |
 | **Full SHA-256 cache hit** | Instant | **~0.4s** | **~0.4s** | Always on |
 
 ### When to Reach for Qwen3-TTS
 
 - **Multi-threading belongs to Kokoro.** Kokoro-82M is ~310 MB, so 2-4 parallel workers on CPU or 2 on CUDA stay fast and light. Qwen3-TTS 0.6B is an autoregressive Speech-LLM that holds ~4.3-5.1 GB VRAM in `float32` on Pascal (or ~2.5 GB in `bfloat16` on Ampere+). Rather than spawning duplicate Qwen copies, Perenna keeps one persistent VRAM-resident worker with `torch.inference_mode()`, enables TF32 + **OOM-safe native GPU micro-batching** (`batch_size=2..3`, 1x VRAM) on `>= 8 GB` Ampere+ GPUs, and stays single-chunk on 6 GB Pascal.
-- **Who should install Qwen?** NVIDIA GPU owners (RTX 30xx/40xx/50xx in `bfloat16`, or 6 GB+ Pascal/Turing in `float32`) who want freeform English prompt direction or non-English lines (Chinese, Japanese, Korean) on select passages. Drop `<!-- engine: qwen | voice: Ryan | tone: "quietly intense, slower on the last line" -->` on those passages while Kokoro handles the rest of the document at ~8x realtime on GPU.
+- **Who should install Qwen?** NVIDIA GPU owners (RTX 30xx/40xx/50xx in `bfloat16`, or 6 GB+ Pascal/Turing in `float32`) who want freeform English prompt direction or non-English lines (Chinese, Japanese, Korean) on select passages. Drop `<!-- engine: qwen | voice: Ryan | tone: "quietly intense, slower on the last line" -->` on those passages while Kokoro handles the rest of the document at ~12x realtime on GPU.
 - **CPU-only / macOS / AMD / Intel users:** Skip `setup qwen`. Kokoro CPU with `--flow` and multi-threaded workers is your daily driver, and any script with inline `<!-- engine: qwen -->` blocks falls back automatically to Kokoro (mapping Qwen speaker names cleanly, even on runtime errors) with a 1-line notice. Explicit CLI `--engine qwen` still fails loudly so scripts never silently switch engines.
 
 ### Cross-OS & GPU Guardrails
